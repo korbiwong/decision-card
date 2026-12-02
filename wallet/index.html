@@ -15,7 +15,7 @@
   :root {
     --bg: #181512; --card: #24201c; --card2: #2e2924; --line: #37312a;
     --ink: #f5efe6; --muted: #8e867b; --amber: #f6a72a; --amber-ink: #2a1a02; --amber-soft: #3a2c17;
-    --teal: #5fae9f; --teal-ink: #0d2420; --red: #e5604f; --radius: 18px;
+    --teal: #5fae9f; --teal-ink: #0d2420; --red: #e5604f; --green: #7fd18b; --radius: 18px;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--ink); color-scheme: dark;
@@ -88,6 +88,20 @@
   .crime .val { font-weight: 800; font-size: 17px; font-variant-numeric: tabular-nums; }
   .pill { font-size: 11px; padding: 1px 7px; border-radius: 99px; font-weight: 700; }
   .pill.applepay { background: var(--ink); color: var(--bg); } .pill.card { background: #3b5ba5; color: #fff; } .pill.cash { background: var(--teal); color: var(--teal-ink); }
+  .pill.income { background: #2f6b3d; color: #c9f2d2; } .pill.p2p { background: #6b3f8f; color: #f0dcff; } .pill.move { background: var(--card2); color: var(--muted); }
+  .crime .val.in { color: var(--green); } .crime .val.mv { color: var(--muted); }
+  .seg.two { grid-template-columns: 1fr 1fr; margin-top: 8px; }
+  .acct-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .acct-row:last-child { border-bottom: 0; }
+  .acct-row .e { font-size: 22px; width: 32px; text-align: center; }
+  .acct-row .n { flex: 1; font-weight: 700; }
+  .acct-row .b { font-weight: 800; font-variant-numeric: tabular-nums; }
+  .acct-row .b.neg { color: var(--red); }
+  .acct-edit { display: grid; grid-template-columns: 52px 1fr 96px 36px; gap: 6px; align-items: center; margin-bottom: 8px; }
+  .acct-edit input { padding: 10px 8px; }
+  .acct-edit button { background: none; border: 0; color: var(--red); font-size: 18px; }
+  .inout { display: flex; gap: 14px; margin-top: 6px; font-size: 14px; color: var(--muted); }
+  .inout b { color: var(--ink); } .inout .g { color: var(--green); }
   .empty { text-align: center; color: var(--muted); padding: 28px 10px; background: var(--card); border-radius: var(--radius); }
   .day { color: var(--muted); font-size: 13px; font-weight: 700; margin: 18px 4px 8px; }
 
@@ -200,7 +214,7 @@
 
     <div class="actions">
       <button class="act amber" id="actScan">📷 影收據</button>
-      <button class="act teal" id="actCash">💵 記現金</button>
+      <button class="act teal" id="actXfer">🔁 轉帳／收錢</button>
     </div>
 
     <h2 id="crimesTitle">今日案底</h2>
@@ -218,8 +232,11 @@
     <div class="card">
       <div class="muted">呢個月總共使咗</div>
       <div class="month-total" id="monthTotal">£0</div>
+      <div class="inout"><span>收入 <b class="g" id="monthIn">£0</b></span><span>淨額 <b id="monthNet">£0</b></span></div>
       <div class="days" id="dayBars"></div>
     </div>
+    <h2>戶口餘額</h2>
+    <div class="card" id="acctList"></div>
     <h2>錢去咗邊</h2>
     <div class="card" id="catBars"></div>
     <h2>慳姐評語</h2>
@@ -234,6 +251,7 @@
       <select id="fMethod">
         <option value="">全部</option><option value="applepay">Apple Pay</option>
         <option value="card">碌卡</option><option value="cash">現金</option>
+        <option value="k:p2p">轉俾人</option><option value="k:income">收入</option><option value="k:move">戶口之間</option>
       </select>
     </div>
     <div id="historyList"></div>
@@ -271,6 +289,28 @@
       <button class="btn ghost" id="testAuto">扮拍卡試吓</button>
     </div>
 
+    <h2>自動記低轉帳（銀行短訊／電郵）</h2>
+    <div class="card">
+      <div class="muted">銀行一 send 短訊或者 email 通知你轉帳、收錢、碌卡，iPhone 捷徑就自動將內容交俾慳姐。佢會睇銀碼、係入定出、同邊個。</div>
+      <ol class="steps">
+        <li>開 <b>捷徑</b> → <b>自動化</b> → <b>+</b> → <b>訊息 (Message)</b>。</li>
+        <li><b>寄件人</b> 揀你間銀行（可以唔揀），<b>訊息包含</b> 打通知常見嘅字，例如「轉賬」、「FPS」或者「transfer」→ <b>立即執行</b> → <b>新增空白自動化</b>。</li>
+        <li>加動作 <b>URL 編碼 (URL Encode)</b>，入面揀 <b>捷徑輸入</b>（訊息內容）。</li>
+        <li>再加動作 <b>打開 URL (Open URLs)</b>，貼底下條 link，將 <code>TEXT</code> 換做上一步嘅 <b>URL 編碼的文字</b>。</li>
+        <li>想 email 都得：重複以上，第 1 步改揀 <b>電郵 (Email)</b>，用「主旨包含」。每個關鍵字要開一個自動化。</li>
+      </ol>
+      <code class="url" id="smsUrl"></code>
+      <button class="btn ghost" id="copySms">Copy 條 link</button>
+      <button class="btn ghost" id="testSms">扮收到銀行短訊試吓</button>
+    </div>
+
+    <h2>戶口</h2>
+    <div class="card">
+      <div class="muted" style="margin-bottom:10px">填返而家每個戶口有幾多錢，之後慳姐會幫你計餘額。</div>
+      <div id="acctEdit"></div>
+      <button class="btn ghost" id="addAcct">＋ 加戶口</button>
+    </div>
+
     <h2>你嘅數據</h2>
     <div class="card">
       <div class="muted">所有嘢只係存喺呢部機，冇上雲。間唔中 backup 吓，唔好話慳姐冇提你。</div>
@@ -301,7 +341,14 @@
     <button id="deleteTop" aria-label="刪除" hidden>🗑</button><span id="headSpacer" style="width:34px"></span>
   </div>
 
-  <label>收據</label>
+  <div class="seg" id="fKindSeg" style="margin-top:14px">
+    <button data-k="expense" class="on">💸 支出</button><button data-k="income">💰 收入</button><button data-k="transfer">🔁 轉帳</button>
+  </div>
+  <div class="seg two" id="fXferSeg" hidden>
+    <button data-x="p2p" class="on">👤 轉俾人</button><button data-x="move">🏦 自己戶口之間</button>
+  </div>
+
+  <label id="lblReceipt">收據</label>
   <div class="receipt-box">
     <img id="receiptPreview" hidden alt="收據">
     <div id="receiptHint">影張收據，慳姐幫你睇總數、舖頭同日期。</div>
@@ -316,18 +363,33 @@
   <label for="fAmount">銀碼</label>
   <div class="amount-wrap"><span class="cur" id="curSym">£</span><input id="fAmount" class="amount-input" type="text" inputmode="decimal" placeholder="0.00"></div>
 
-  <label>點俾錢</label>
-  <div class="seg" id="fMethodSeg">
-    <button data-m="cash" class="on">💵 現金</button>
-    <button data-m="applepay"> Pay</button>
-    <button data-m="card">💳 碌卡</button>
+  <div id="grpMethod">
+    <label>點俾錢</label>
+    <div class="seg" id="fMethodSeg">
+      <button data-m="cash" class="on">💵 現金</button>
+      <button data-m="applepay"> Pay</button>
+      <button data-m="card">💳 碌卡</button>
+    </div>
   </div>
 
-  <label for="fMerchant">喺邊度使</label>
-  <input id="fMerchant" placeholder="例如 Tesco、Pret、Uber" autocomplete="off">
+  <div id="grpMerchant">
+    <label for="fMerchant" id="lblMerchant">喺邊度使</label>
+    <input id="fMerchant" placeholder="例如 Tesco、Pret、Uber" autocomplete="off">
+  </div>
 
-  <label>類別</label>
-  <div class="cats" id="fCats"></div>
+  <div id="grpAcct">
+    <label for="fAcct" id="lblAcct">由邊個戶口</label>
+    <select id="fAcct"></select>
+  </div>
+  <div class="row2" id="grpMove" hidden>
+    <div><label for="fFrom">由</label><select id="fFrom"></select></div>
+    <div><label for="fTo">轉去</label><select id="fTo"></select></div>
+  </div>
+
+  <div id="grpCat">
+    <label>類別</label>
+    <div class="cats" id="fCats"></div>
+  </div>
 
   <div class="row2">
     <div><label for="fDate">日期</label><input id="fDate" type="date"></div>
@@ -370,7 +432,9 @@ const DB = (() => {
 })();
 
 /* ---------- Settings & helpers ---------- */
-const settings = Object.assign({ currency: 'GBP', budget: '', roast: 2 }, JSON.parse(localStorage.getItem('pl-settings') || '{}'));
+const DEFAULT_ACCTS = [{ id: 'cash', e: '💵', name: '現金', start: 0 }, { id: 'bank', e: '🏦', name: '銀行', start: 0 }, { id: 'credit', e: '💳', name: '信用卡', start: 0 }];
+const settings = Object.assign({ currency: 'GBP', budget: '', roast: 2, accounts: DEFAULT_ACCTS }, JSON.parse(localStorage.getItem('pl-settings') || '{}'));
+if (!settings.accounts?.length) settings.accounts = DEFAULT_ACCTS;
 const saveSettings = () => localStorage.setItem('pl-settings', JSON.stringify(settings));
 const fmt = (n, dp = 2) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: settings.currency, minimumFractionDigits: dp, maximumFractionDigits: dp }).format(n || 0);
 const curSym = () => fmt(0, 0).replace(/[\d.,\s]/g, '');
@@ -406,6 +470,26 @@ const CATS = [
   ['bills', '🧾', '帳單'], ['fun', '🎬', '玩樂'], ['health', '💊', '健康'], ['other', '✨', '其他'],
 ];
 const CAT = Object.fromEntries(CATS.map(([k, e, n]) => [k, { e, n }]));
+Object.assign(CAT, { transfer: { e: '👤', n: '轉俾人' }, income: { e: '💰', n: '收入' }, move: { e: '🔁', n: '戶口之間' } });
+
+/* ---------- Kinds & accounts ---------- */
+// kind: expense (shop spend) | p2p (transfer to a person, counts as spending) | income | move (between own accounts)
+const kindOf = t => t.kind || 'expense';
+const isSpend = t => kindOf(t) === 'expense' || kindOf(t) === 'p2p';
+const acct = id => settings.accounts.find(a => a.id === id);
+const acctLabel = id => { const a = acct(id); return a ? `${a.e} ${a.name}` : '?'; };
+const cardAcct = () => (settings.accounts.find(a => a.id !== 'cash') || settings.accounts[0]).id;
+const acctOfSpend = t => t.account && acct(t.account) ? t.account : (t.method === 'cash' && acct('cash') ? 'cash' : cardAcct());
+function balance(id) {
+  const a = acct(id); let b = +a.start || 0;
+  for (const t of txs) {
+    const k = kindOf(t);
+    if (k === 'income' && (acct(t.account) ? t.account : cardAcct()) === id) b += t.amount;
+    else if ((k === 'expense' || k === 'p2p') && acctOfSpend(t) === id) b -= t.amount;
+    else if (k === 'move') { if (t.from === id) b -= t.amount; if (t.to === id) b += t.amount; }
+  }
+  return b;
+}
 const RULES = [
   ['groceries', /tesco|sainsbury|asda|aldi|lidl|waitrose|morrisons|co-?op|m&s food|ocado|wellcome|惠康|parknshop|park n shop|百佳|whole ?foods|trader joe/i],
   ['food', /pret|starbucks|costa|mcdonald|麥當勞|kfc|nando|greggs|deliveroo|uber ?eats|just ?eat|foodpanda|cafe|coffee|restaurant|pizza|burger|sushi|wagamama|itsu|leon|subway|bakery|tea|茶餐廳|大家樂|美心/i],
@@ -460,6 +544,21 @@ const ROAST = {
     ['揀「其他」嘅人，通常心入面知自己做錯嘢。', '{amt}，連類別都唔敢揀，我明白嘅。'],
   ],
 };
+ROAST.transfer = [
+  ['轉咗 {amt} 俾 {m}，希望係還錢唔係借錢 🙏', '幫朋友都係好事，記低咗～'],
+  ['{amt} 轉俾 {m}？佢係咪又話「下個月還」？', '夾錢食飯？你次次都係嗰個墊錢嘅。', '轉數快真係快，快到你個戶口都未反應到。'],
+  ['{m} 收到 {amt} 應該好開心，你個戶口就唔係。', '借錢俾人之前，請先睇吓自己個 balance。', '{amt} 轉出去，好似潑出去嘅水。'],
+];
+const INCOME_ROAST = [
+  ['有錢入數 🎉 記得儲起一部分！', '收到 {amt}，好嘢！'],
+  ['{amt} 入咗數。我數緊你幾耐使晒。', '有錢收喇？唔好即刻開淘寶。', '{m} 俾咗 {amt} 你，記住月尾嘅你。'],
+  ['{amt} 入數。照你嘅習慣，呢筆錢嘅壽命大約三日。', '收入係好事，可惜你嘅支出更加勤力。'],
+];
+const MOVE_ROAST = [
+  ['戶口之間搬錢，記低咗～'],
+  ['左手交右手，錢都唔會變多㗎。', '搬咗 {amt}，總數一樣，唔使開心住。'],
+  ['搬來搬去，總數一樣，你以為我睇唔出？', '{amt} 由一個窿搬去另一個窿。'],
+];
 const EMOJI = [['😌', '🙂', '🥰'], ['🙄', '😏', '🫠', '😒'], ['💀', '😤', '🤡', '🫥']];
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
@@ -471,9 +570,11 @@ function roastFor(tx, all) {
   const lvl = level();
   const d = new Date(tx.date);
   const v = { amt: fmt(tx.amount), m: tx.merchant || '佢', time: `${d.getHours()}:${pad(d.getMinutes())}` };
+  if (kindOf(tx) === 'income') return fill(pick(INCOME_ROAST[lvl]), v);
+  if (kindOf(tx) === 'move') return fill(pick(MOVE_ROAST[lvl]), v);
   const situations = [];
   if (settings.budget) {
-    const monthSum = sum(monthOf(all, d)), b = +settings.budget;
+    const monthSum = sum(monthOf(all, d).filter(isSpend)), b = +settings.budget;
     if (monthSum > b) { v.over = fmt(monthSum - b); return fill(pick([['今個月 Budget 超咗 {over}，唔緊要，下個月再努力 🌱'], ['恭喜，今個月爆 Budget {over}。掌聲 👏', 'Budget 係用嚟參考，唔係用嚟遵守，係咪？（超咗 {over}）'], ['Budget 爆咗 {over}。你個 Budget 唔係上限，係起步點。', '超支 {over}。我已經冇嘢想講，你自己同張卡傾。']][lvl]), v); }
     if (monthSum > b * 0.8) { v.left = fmt(b - monthSum); situations.push(['Budget 仲剩 {left}，慢慢使啦～', 'Budget 剩返 {left}，小心啲，我睇住你 👀', 'Budget 剩 {left}。照你咁嘅速度，聽日就冇。'][lvl]); }
   }
@@ -483,7 +584,8 @@ function roastFor(tx, all) {
   if (tx.amount >= 100) situations.push(['{amt}，大手筆喎！希望值得 ✨', '{amt}！等我坐低先。', '{amt}。我要去飲杯水冷靜吓。'][lvl]);
   if (tx.amount < 2) situations.push(['{amt} 都記，好認真，讚 👍', '{amt} 都記？好，我欣賞你嘅執著。', '{amt} 你就記得好清楚，大數就扮睇唔到。'][lvl]);
   if (tx.method === 'cash' && Math.random() < 0.3) situations.push(['用現金都記低，好自律 💵', '用現金？好復古喎，記得攞埋收據。', '用現金以為冇咁痛？錢都係錢嚟㗎。'][lvl]);
-  const line = situations.length && Math.random() < 0.7 ? pick(situations) : pick((ROAST[tx.category] || ROAST.other)[lvl]);
+  const pool = kindOf(tx) === 'p2p' ? ROAST.transfer : (ROAST[tx.category] || ROAST.other);
+  const line = situations.length && Math.random() < 0.7 ? pick(situations) : pick(pool[lvl]);
   return fill(line, v);
 }
 
@@ -507,16 +609,26 @@ async function load() { txs = (await DB.all()).sort((a, b) => b.date.localeCompa
 
 /* ---------- Rendering ---------- */
 function crimeCard(tx) {
-  const c = CAT[tx.category] || CAT.other;
+  const k = kindOf(tx);
+  const c = k === 'expense' ? (CAT[tx.category] || CAT.other) : CAT[k === 'p2p' ? 'transfer' : k];
   const d = new Date(tx.date);
+  const pill = k === 'expense' ? `<span class="pill ${tx.method}">${METHOD_LABEL[tx.method]}</span>`
+    : `<span class="pill ${k}">${{ p2p: '轉帳', income: '收入', move: '戶口' }[k]}</span>`;
+  const where = k === 'move' ? '' : k === 'income' ? `<span>→ ${acctLabel(tx.account || cardAcct())}</span>` : `<span>· ${k === 'p2p' ? acctLabel(acctOfSpend(tx)) : c.n}</span>`;
+  const src = { auto: '<span>· 自動</span>', sms: '<span>· 短訊</span>' }[tx.source] || '';
+  const val = k === 'income' ? `<div class="val in">+${fmt(tx.amount)}</div>` : k === 'move' ? `<div class="val mv">⇄ ${fmt(tx.amount)}</div>` : `<div class="val">−${fmt(tx.amount)}</div>`;
   const el = document.createElement('div'); el.className = 'crime';
   el.innerHTML = `${tx.roast ? `<div class="roastline"><span class="em"></span><span class="rt"></span></div>` : ''}
     <div class="row"><div class="ico">${thumb(tx) ? `<img src="${thumb(tx)}" alt="">` : c.e}</div>
       <div class="mid"><div class="name"></div>
-        <div class="meta"><span class="pill ${tx.method}">${METHOD_LABEL[tx.method]}</span><span>${localTime(d)}</span><span>· ${c.n}</span>${tx.source === 'auto' ? '<span>· 自動</span>' : ''}</div></div>
-      <div class="val">−${fmt(tx.amount)}</div></div>`;
+        <div class="meta">${pill}<span>${localTime(d)}</span>${where}${src}</div></div>
+      ${val}</div>`;
   if (tx.roast) { el.querySelector('.em').textContent = tx.roastEm || '💅'; el.querySelector('.rt').textContent = tx.roast; }
-  el.querySelector('.name').textContent = tx.merchant || c.n;
+  el.querySelector('.name').textContent =
+    k === 'move' ? `${acctLabel(tx.from)} → ${acctLabel(tx.to)}`
+    : k === 'p2p' ? `轉俾 ${tx.merchant || '人'}`
+    : k === 'income' ? (tx.merchant ? `${tx.merchant} 俾你` : '收入')
+    : (tx.merchant || c.n);
   el.onclick = () => openSheet(tx);
   return el;
 }
@@ -550,8 +662,8 @@ function renderHome() {
   $('#streak').textContent = `🔥 ${streakCount()}`;
   const today = new Date(), isToday = sameDay(selDay, today);
   const dayTx = txs.filter(t => sameDay(new Date(t.date), selDay));
-  const daySpent = sum(dayTx);
-  const month = monthOf(txs, selDay), monthSpent = sum(month);
+  const daySpent = sum(dayTx.filter(isSpend));
+  const month = monthOf(txs, selDay).filter(isSpend), monthSpent = sum(month);
   const dim = new Date(selDay.getFullYear(), selDay.getMonth() + 1, 0).getDate();
   $('#dayTag').textContent = isToday ? '⚡ 今日' : `📅 ${selDay.getMonth() + 1}月${selDay.getDate()}日`;
   $('#chipMonth').textContent = fmt(monthSpent, 0);
@@ -581,9 +693,10 @@ function renderHome() {
   }
 
   // method rings (this month)
-  const M = [['applepay', '', 'Apple Pay', '#f5efe6'], ['card', '💳', '碌卡', '#6f8fe0'], ['cash', '💵', '現金', '#5fae9f']];
+  const M = [['applepay', '', 'Apple Pay', '#f5efe6'], ['card', '💳', '碌卡', '#6f8fe0'], ['cash', '💵', '現金', '#5fae9f'], ['p2p', '👤', '轉俾人', '#b98ae0']];
+  $('#trio').style.gridTemplateColumns = 'repeat(4, 1fr)';
   $('#trio').innerHTML = M.map(([k, e, n, col]) => {
-    const v = sum(month.filter(t => t.method === k)), frac = monthSpent ? v / monthSpent : 0;
+    const v = sum(month.filter(t => k === 'p2p' ? kindOf(t) === 'p2p' : kindOf(t) === 'expense' && t.method === k)), frac = monthSpent ? v / monthSpent : 0;
     return `<div class="card"><div class="mini"><svg width="52" height="52" viewBox="0 0 52 52"><circle cx="26" cy="26" r="21" fill="none" stroke="#2e2924" stroke-width="5"/>
       <circle cx="26" cy="26" r="21" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(2 * Math.PI * 21).toFixed(1)}" stroke-dashoffset="${ringOffset(frac, 21).toFixed(1)}"/></svg>
       <span>${e}</span></div><div class="lbl">${n}</div><div class="amt">${fmt(v, 0)}</div></div>`;
@@ -597,13 +710,20 @@ function renderHome() {
 
 function renderStats() {
   $('#monthLabel').textContent = viewMonth.toLocaleDateString(LOCALE, { year: 'numeric', month: 'long' });
-  const month = monthOf(txs, viewMonth), total = sum(month);
+  const all = monthOf(txs, viewMonth), month = all.filter(isSpend), total = sum(month);
+  const income = sum(all.filter(t => kindOf(t) === 'income'));
   $('#monthTotal').textContent = fmt(total);
+  $('#monthIn').textContent = fmt(income);
+  $('#monthNet').textContent = (income - total < 0 ? '−' : '+') + fmt(Math.abs(income - total));
+  $('#monthNet').style.color = income - total < 0 ? 'var(--red)' : 'var(--green)';
+  $('#acctList').innerHTML = settings.accounts.map(a => { const b = balance(a.id);
+    return `<div class="acct-row"><span class="e">${a.e}</span><span class="n"></span><span class="b ${b < 0 ? 'neg' : ''}">${b < 0 ? '−' : ''}${fmt(Math.abs(b))}</span></div>`; }).join('');
+  document.querySelectorAll('#acctList .n').forEach((el, i) => el.textContent = settings.accounts[i].name);
   const dim = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 0).getDate();
   const perDay = Array.from({ length: dim }, (_, i) => sum(month.filter(t => new Date(t.date).getDate() === i + 1)));
   const maxD = Math.max(...perDay, 1), avg = total / dim;
   $('#dayBars').innerHTML = perDay.map((v, i) => `<i class="${v > avg * 1.5 ? 'hi' : ''}" style="height:${(v / maxD * 100).toFixed(1)}%" title="${i + 1}日 ${fmt(v)}"></i>`).join('');
-  const byCat = CATS.map(([k, e, n]) => ({ k, e, n, v: sum(month.filter(t => t.category === k)) })).filter(c => c.v > 0).sort((a, b) => b.v - a.v);
+  const byCat = [...CATS, ['transfer', '👤', '轉俾人']].map(([k, e, n]) => ({ k, e, n, v: sum(month.filter(t => (kindOf(t) === 'p2p' ? 'transfer' : t.category) === k)) })).filter(c => c.v > 0).sort((a, b) => b.v - a.v);
   const max = byCat[0]?.v || 1;
   $('#catBars').innerHTML = byCat.length ? byCat.map(c =>
     `<div class="bar-row"><span>${c.e} ${c.n}</span><div class="bar"><i style="width:${(c.v / max * 100).toFixed(1)}%"></i></div><span class="amt">${fmt(c.v)}</span></div>`
@@ -630,7 +750,8 @@ function monthLine(month, total, byCat) {
 
 function renderHistory() {
   const q = $('#q').value.trim().toLowerCase(), fm = $('#fMethod').value;
-  const list = txs.filter(t => (!fm || t.method === fm) && (!q || (t.merchant + ' ' + (t.note || '') + ' ' + (CAT[t.category]?.n || '')).toLowerCase().includes(q)));
+  const okKind = t => !fm || (fm.startsWith('k:') ? kindOf(t) === fm.slice(2) : kindOf(t) === 'expense' && t.method === fm);
+  const list = txs.filter(t => okKind(t) && (!q || ((t.merchant || '') + ' ' + (t.note || '') + ' ' + (CAT[t.category]?.n || '')).toLowerCase().includes(q)));
   const box = $('#historyList'); box.innerHTML = '';
   if (!list.length) { box.innerHTML = '<div class="empty">搵唔到喎。</div>'; return; }
   let last = '';
@@ -657,9 +778,39 @@ $('#chipBudgetWrap').onclick = () => { go('settings'); setTimeout(() => $('#budg
 
 /* ---------- Add / edit sheet ---------- */
 let editing = null, formMethod = 'cash', formCat = 'other', formReceipt = null, catTouched = false;
+let formKind = 'expense', formXfer = 'p2p', acctTouched = false;
 $('#fCats').innerHTML = CATS.map(([k, e, n]) => `<button type="button" data-c="${k}"><span>${e}</span>${n}</button>`).join('');
 const setCat = c => { formCat = c; document.querySelectorAll('#fCats button').forEach(b => b.classList.toggle('on', b.dataset.c === c)); };
-const setMethod = m => { formMethod = m; document.querySelectorAll('#fMethodSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === m)); };
+const setMethod = m => {
+  formMethod = m; document.querySelectorAll('#fMethodSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  if (!acctTouched && formKind === 'expense') $('#fAcct').value = m === 'cash' && acct('cash') ? 'cash' : cardAcct();
+};
+const effKind = () => formKind === 'transfer' ? formXfer : formKind;
+function fillAcctSelects() {
+  const opts = settings.accounts.map(a => `<option value="${a.id}"></option>`).join('');
+  for (const id of ['#fAcct', '#fFrom', '#fTo']) { const s = $(id); s.innerHTML = opts; [...s.options].forEach((o, i) => o.textContent = `${settings.accounts[i].e} ${settings.accounts[i].name}`); }
+}
+function setKind(k, x) {
+  formKind = k; if (x) formXfer = x;
+  document.querySelectorAll('#fKindSeg button').forEach(b => b.classList.toggle('on', b.dataset.k === formKind));
+  document.querySelectorAll('#fXferSeg button').forEach(b => b.classList.toggle('on', b.dataset.x === formXfer));
+  const ek = effKind();
+  $('#fXferSeg').hidden = formKind !== 'transfer';
+  $('#grpMethod').hidden = ek !== 'expense';
+  $('#grpCat').hidden = ek !== 'expense';
+  $('#grpMerchant').hidden = ek === 'move';
+  $('#grpAcct').hidden = ek === 'move';
+  $('#grpMove').hidden = ek !== 'move';
+  $('#lblMerchant').textContent = { expense: '喺邊度使', p2p: '轉俾邊個', income: '邊個俾你（人工、朋友…）' }[ek] || '';
+  $('#fMerchant').placeholder = { expense: '例如 Tesco、Pret、Uber', p2p: '例如 阿明、屋企、房東', income: '例如 人工、阿明' }[ek] || '';
+  $('#lblAcct').textContent = ek === 'income' ? '入去邊個戶口' : '由邊個戶口';
+  $('#lblReceipt').textContent = ek === 'expense' ? '收據' : '截圖（可以唔要）';
+  $('#receiptHint').textContent = ek === 'expense' ? '影張收據，慳姐幫你睇總數、舖頭同日期。' : '可以夾張轉帳截圖做證據，慳姐會試吓讀個銀碼。';
+  if (!acctTouched && ek !== 'expense' && $('#fAcct').value === 'cash' && settings.accounts.length > 1) $('#fAcct').value = cardAcct();
+}
+$('#fKindSeg').onclick = e => { const b = e.target.closest('button'); if (b) setKind(b.dataset.k); };
+$('#fXferSeg').onclick = e => { const b = e.target.closest('button'); if (b) setKind(formKind, b.dataset.x); };
+$('#fAcct').onchange = () => { acctTouched = true; };
 $('#fCats').onclick = e => { const b = e.target.closest('button'); if (b) { catTouched = true; setCat(b.dataset.c); } };
 $('#fMethodSeg').onclick = e => { const b = e.target.closest('button'); if (b) setMethod(b.dataset.m); };
 $('#fMerchant').oninput = () => { if (!catTouched) setCat(guessCat($('#fMerchant').value)); };
@@ -681,7 +832,16 @@ function openSheet(tx = null, opts = {}) {
   $('#fMerchant').value = tx?.merchant || '';
   $('#fNote').value = tx?.note || '';
   $('#fDate').value = localDate(d); $('#fTime').value = localTime(d);
-  setMethod(tx?.method || opts.method || 'cash'); setCat(tx?.category || 'other'); catTouched = !!tx;
+  fillAcctSelects(); acctTouched = false;
+  const k = tx ? kindOf(tx) : (opts.kind || 'expense');
+  setKind(k === 'p2p' || k === 'move' ? 'transfer' : k, k === 'move' ? 'move' : 'p2p');
+  setMethod(tx?.method || opts.method || 'cash'); setCat(tx?.category && CATS.some(c => c[0] === tx.category) ? tx.category : 'other'); catTouched = !!tx;
+  if (tx) { acctTouched = true; $('#fAcct').value = k === 'income' ? (tx.account || cardAcct()) : acctOfSpend(tx); }
+  else if (opts.account) { $('#fAcct').value = opts.account; acctTouched = true; }
+  $('#fFrom').value = tx?.from || cardAcct(); $('#fTo').value = tx?.to || (acct('cash') ? 'cash' : settings.accounts[0].id);
+  if (opts.amount) $('#fAmount').value = opts.amount.toFixed(2);
+  if (opts.merchant) $('#fMerchant').value = opts.merchant;
+  if (opts.note) $('#fNote').value = opts.note;
   setReceipt(tx?.receipt || null); $('#scanStatus').textContent = '';
   $('#deleteTx').hidden = !tx; $('#deleteTop').hidden = !tx; $('#headSpacer').hidden = !!tx;
   $('#sheetBg').style.display = 'block'; requestAnimationFrame(() => $('#sheet').classList.add('open'));
@@ -693,10 +853,16 @@ async function saveForm() {
   const amount = parseAmount($('#fAmount').value);
   if (!(amount > 0)) { toast('銀碼呢？唔好扮冇使過錢。'); $('#fAmount').focus(); return; }
   const date = new Date(`${$('#fDate').value}T${$('#fTime').value || '12:00'}`);
+  const kind = effKind();
+  if (kind === 'move' && $('#fFrom').value === $('#fTo').value) { toast('由同一個戶口轉去同一個戶口？你想點？'); return; }
   const tx = {
     ...(editing || { id: uid(), source: 'manual', createdAt: Date.now() }),
-    amount, method: formMethod, category: formCat,
-    merchant: $('#fMerchant').value.trim(), note: $('#fNote').value.trim(),
+    kind, amount,
+    method: kind === 'expense' ? formMethod : null,
+    category: kind === 'expense' ? formCat : kind === 'p2p' ? 'transfer' : kind,
+    account: kind === 'move' ? null : $('#fAcct').value,
+    from: kind === 'move' ? $('#fFrom').value : null, to: kind === 'move' ? $('#fTo').value : null,
+    merchant: kind === 'move' ? '' : $('#fMerchant').value.trim(), note: $('#fNote').value.trim(),
     date: (isNaN(date) ? new Date() : date).toISOString(), receipt: formReceipt,
   };
   const isNew = !editing;
@@ -709,7 +875,7 @@ async function saveForm() {
 
 const del = async () => { if (editing && confirm('真係刪？刪咗唔代表冇使過喎。')) { await DB.del(editing.id); closeSheet(); toast('刪咗，當冇發生過 🙈'); load(); } };
 $('#addBtn').onclick = () => openSheet();
-$('#actCash').onclick = () => openSheet(null, { method: 'cash' });
+$('#actXfer').onclick = () => openSheet(null, { kind: 'p2p' });
 $('#actScan').onclick = () => { openSheet(null, { noFocus: true }); $('#receiptCam').click(); };
 $('#cancelTx').onclick = closeSheet; $('#sheetBg').onclick = closeSheet;
 $('#saveTx').onclick = saveForm;
@@ -763,9 +929,46 @@ function parseReceipt(text) {
   return { amount, merchant: merchant.replace(/\b\w/g, c => c.toUpperCase()), date };
 }
 
+/* ---------- Read a bank SMS / email (sent here by an iPhone Shortcut) ---------- */
+function parseBankText(raw) {
+  const text = String(raw || '').replace(/\s+/g, ' ').trim();
+  const am = text.match(/(?:HK\$|HKD|GBP|£|US\$|USD|RMB|CNY|EUR|€|\$)\s?([\d,]+(?:\.\d{1,2})?)/i) || text.match(/([\d,]+\.\d{2})(?!\d)/);
+  const amount = am ? parseAmount(am[1]) : NaN;
+  const first = re => { const m = text.match(re); return m ? m.index : Infinity; };
+  const inAt = first(/received|credited|deposit|paid you|sent you|transferred to you|has sent you|收到|存入|入賬|入帳|已收|轉入|收款|匯入/i);
+  const outAt = first(/transferred|transfer of|sent to|payment to|paid to|debited|withdraw|you sent|you paid|you have sent|轉賬|轉帳|已轉|轉出|支付|扣除|付款予|過數|提款/i);
+  const cardAt = first(/spent|purchase|card ending|transaction at|消費|簽賬|簽帳|購物/i);
+  let kind = null;
+  const best = Math.min(inAt, outAt, cardAt);
+  if (best !== Infinity) kind = best === inAt ? 'income' : best === cardAt ? 'expense' : 'p2p';
+  const clean = s => (s || '').replace(/\s+(on|at|ref|reference|via|with|using|for|于|於)\b.*$/i, '').replace(/[。，,.;:：!）)]+.*$/, '').trim().slice(0, 30);
+  const NAME = '([A-Za-z\\u4e00-\\u9fff][\\w\\u4e00-\\u9fff &\'.-]{0,40})';
+  let who = '';
+  if (kind === 'income') who = clean((text.match(/收到\s*([一-鿿A-Za-z][一-鿿A-Za-z .]{0,20}?)\s*(?:經|透過|的|嘅|轉|匯)/) || text.match(new RegExp(`(?:\\bfrom|\\bby|由|來自|付款人[:：]?\\s*)\\s*${NAME}`, 'i')) || text.match(new RegExp(`${NAME}\\s+(?:has )?(?:sent|paid) you`, 'i')) || [])[1]);
+  else if (kind === 'p2p') who = clean((text.match(new RegExp(`(?:\\bto|至|予|給|收款人[:：]?)\\s*${NAME}`, 'i')) || [])[1]);
+  else if (kind === 'expense') who = clean((text.match(new RegExp(`(?:\\bat|於|在)\\s*${NAME}`, 'i')) || [])[1]);
+  if (/^(you|your|account|a\/c|戶口|帳戶|賬戶)$/i.test(who)) who = '';
+  return { amount, kind, who, text };
+}
+
+async function importFromSms(p) {
+  const r = parseBankText(p.get('sms'));
+  const account = acct(p.get('acct')) ? p.get('acct') : cardAcct();
+  if (!(r.amount > 0) || !r.kind) return { review: { kind: r.kind || 'p2p', amount: r.amount > 0 ? r.amount : null, merchant: r.who, note: r.text.slice(0, 160), account } };
+  const all = await DB.all();
+  if (all.find(t => t.source === 'sms' && t.amount === r.amount && (t.merchant || '') === r.who && Date.now() - t.createdAt < 120000)) return null;
+  const tx = { id: uid(), kind: r.kind, amount: r.amount, merchant: r.who, account,
+    method: r.kind === 'expense' ? 'card' : null, category: r.kind === 'expense' ? guessCat(r.who) : r.kind === 'p2p' ? 'transfer' : 'income',
+    note: r.text.slice(0, 160), date: new Date().toISOString(), receipt: null, source: 'sms', createdAt: Date.now() };
+  tx.roast = roastFor(tx, [...all, tx]); tx.roastEm = pick(EMOJI[level()]);
+  await DB.put(tx);
+  return tx;
+}
+
 /* ---------- Auto-import from iPhone Shortcut (via link) ---------- */
 async function importFromUrl() {
   const p = new URLSearchParams(location.search);
+  if (p.has('sms')) { history.replaceState(null, '', location.pathname); return importFromSms(p); }
   if (!p.has('amount')) return null;
   history.replaceState(null, '', location.pathname); // so a reload doesn't add it twice
   const amount = parseAmount(p.get('amount'));
@@ -787,6 +990,29 @@ const appUrl = location.origin + location.pathname;
 $('#shortcutUrl').textContent = `${appUrl}?amount=AMOUNT&merchant=MERCHANT&card=CARD`;
 $('#copyUrl').onclick = async () => { try { await navigator.clipboard.writeText($('#shortcutUrl').textContent); toast('Copy 咗'); } catch { toast('長按條 link 嚟 copy'); } };
 $('#testAuto').onclick = () => { location.href = `${appUrl}?amount=${encodeURIComponent('£3.45')}&merchant=Test%20Coffee&card=Test%20Card`; };
+$('#smsUrl').textContent = `${appUrl}?sms=TEXT`;
+$('#copySms').onclick = async () => { try { await navigator.clipboard.writeText($('#smsUrl').textContent); toast('Copy 咗'); } catch { toast('長按條 link 嚟 copy'); } };
+$('#testSms').onclick = () => { location.href = `${appUrl}?sms=${encodeURIComponent('[Bank] You have transferred HKD 250.00 to CHAN TAI MAN via FPS on 02/12. Ref 8812.')}`; };
+
+function renderAcctEdit() {
+  const box = $('#acctEdit'); box.innerHTML = '';
+  settings.accounts.forEach((a, i) => {
+    const row = document.createElement('div'); row.className = 'acct-edit';
+    row.innerHTML = `<input aria-label="圖示" maxlength="2"><input aria-label="戶口名"><input aria-label="而家有幾多錢" type="number" inputmode="decimal" placeholder="結餘"><button aria-label="刪除戶口">✕</button>`;
+    const [e, n, s, del] = row.children;
+    e.value = a.e; n.value = a.name; s.value = a.start || '';
+    const save = () => { a.e = e.value || '💰'; a.name = n.value.trim() || '戶口'; a.start = parseFloat(s.value) || 0; saveSettings(); render(); };
+    e.onchange = n.onchange = s.onchange = save;
+    del.onclick = () => {
+      if (settings.accounts.length <= 1) { toast('最少要留一個戶口'); return; }
+      if (txs.some(t => t.account === a.id || t.from === a.id || t.to === a.id) && !confirm(`「${a.name}」有記錄用緊，刪咗之後嗰啲記錄會當用第一個戶口。確定？`)) return;
+      settings.accounts.splice(i, 1); saveSettings(); renderAcctEdit(); render();
+    };
+    box.append(row);
+  });
+}
+$('#addAcct').onclick = () => { settings.accounts.push({ id: uid(), e: '💰', name: '新戶口', start: 0 }); saveSettings(); renderAcctEdit(); render(); };
+renderAcctEdit();
 $('#currency').value = settings.currency; $('#budget').value = settings.budget;
 $('#currency').onchange = e => { settings.currency = e.target.value; saveSettings(); render(); };
 $('#budget').onchange = e => { settings.budget = e.target.value; saveSettings(); render(); };
@@ -798,8 +1024,11 @@ $('#lvl').onclick = e => { const b = e.target.closest('button'); if (!b) return;
 const download = (name, blob) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
 $('#exportCsv').onclick = () => {
   const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const rows = [['日期', '時間', '銀碼', '貨幣', '舖頭', '類別', '點俾錢', '備註', '慳姐評語', '有收據']]
-    .concat(txs.map(t => { const d = new Date(t.date); return [localDate(d), localTime(d), t.amount.toFixed(2), settings.currency, t.merchant, CAT[t.category]?.n, METHOD_LABEL[t.method], t.note, t.roast, t.receipt ? '有' : '冇']; }));
+  const KN = { expense: '支出', p2p: '轉俾人', income: '收入', move: '戶口之間' };
+  const rows = [['日期', '時間', '類型', '銀碼', '貨幣', '舖頭／對方', '類別', '點俾錢', '戶口', '備註', '慳姐評語', '有收據']]
+    .concat(txs.map(t => { const d = new Date(t.date), k = kindOf(t);
+      const ac = k === 'move' ? `${acct(t.from)?.name || '?'} → ${acct(t.to)?.name || '?'}` : k === 'income' ? acct(t.account || cardAcct())?.name : acct(acctOfSpend(t))?.name;
+      return [localDate(d), localTime(d), KN[k], (k === 'income' ? '' : k === 'move' ? '' : '-') + t.amount.toFixed(2), settings.currency, t.merchant, CAT[t.category]?.n, METHOD_LABEL[t.method] || '', ac, t.note, t.roast, t.receipt ? '有' : '冇']; }));
   download(`慳姐記數-${localDate(new Date())}.csv`, new Blob(['﻿' + rows.map(r => r.map(esc).join(',')).join('\n')], { type: 'text/csv' }));
 };
 const blobToData = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
@@ -813,13 +1042,20 @@ $('#importJson').onchange = async e => {
     const data = JSON.parse(await f.text());
     if (!confirm(`還原 ${data.txs.length} 筆記錄？一樣嘅會被覆蓋。`)) return;
     for (const t of data.txs) await DB.put({ ...t, receipt: t.receipt ? await (await fetch(t.receipt)).blob() : null });
-    if (data.settings) { Object.assign(settings, data.settings); saveSettings(); $('#currency').value = settings.currency; $('#budget').value = settings.budget; setLvl(settings.roast); }
+    if (data.settings) { Object.assign(settings, data.settings); if (!settings.accounts?.length) settings.accounts = DEFAULT_ACCTS; saveSettings(); $('#currency').value = settings.currency; $('#budget').value = settings.budget; setLvl(settings.roast); renderAcctEdit(); }
     toast('備份還原咗'); load();
   } catch { toast('呢個唔係慳姐記數嘅備份喎'); }
 };
 
 /* ---------- Boot ---------- */
-importFromUrl().then(async tx => { await load(); if (tx) showRoast(`記低咗 ${fmt(tx.amount)}${tx.merchant ? '（' + tx.merchant + '）' : ''}\n${tx.roast}`, tx.roastEm); });
+importFromUrl().then(async tx => {
+  await load();
+  if (tx?.review) { openSheet(null, { ...tx.review, noFocus: true }); toast('慳姐睇唔晒條短訊，幫你填咗啲，自己 check 吓'); return; }
+  if (!tx) return;
+  const verb = { income: '收到', p2p: '轉咗', move: '搬咗' }[kindOf(tx)] || '記低咗';
+  const who = tx.merchant ? (kindOf(tx) === 'p2p' ? `俾 ${tx.merchant}` : kindOf(tx) === 'income' ? `（${tx.merchant}）` : `（${tx.merchant}）`) : '';
+  showRoast(`${verb} ${fmt(tx.amount)} ${who}\n${tx.roast}`, tx.roastEm);
+});
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
 </script>
 </body>
