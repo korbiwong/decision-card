@@ -73,20 +73,24 @@ def sma(s, n): return s.rolling(n).mean()
 
 def analyse(df, m):
     df = df.dropna(subset=["Close"]).copy()
-    if len(df) < 55: return None
+    n = len(df)
+    # 新上市（例如 IPO）：有 10 日以上數據就照顯示，但歷史唔夠計訊號，永遠唔出 🟢
+    if n < prm("newMinDays", 10): return None
+    young = n < 55
     c, h, l, v = df["Close"], df["High"], df["Low"], df["Volume"].fillna(0)
     last, prev = float(c.iloc[-1]), float(c.iloc[-2])
     if last < MIN_PRICE[m]: return None
     turnover = float((c * v).tail(20).mean())
     if not turnover or turnover < MIN_TURNOVER[m]: return None
     chg = (last - prev) / prev * 100
-    s20, s50 = float(sma(c, 20).iloc[-1]), float(sma(c, 50).iloc[-1])
-    s200 = float(sma(c, 200).iloc[-1]) if len(df) >= 200 else None
+    s20 = float(c.tail(20).mean())
+    s50 = float(sma(c, 50).iloc[-1]) if n >= 50 else None
+    s200 = float(sma(c, 200).iloc[-1]) if n >= 200 else None
     tr = pd.concat([h - l, (h - c.shift()).abs(), (l - c.shift()).abs()], axis=1).max(axis=1)
-    atr = float(tr.rolling(14).mean().iloc[-1]) or float(h.iloc[-1] - l.iloc[-1]); atrP = atr / last * 100
+    atr = float(tr.iloc[1:].tail(14).mean()) or float(h.iloc[-1] - l.iloc[-1]); atrP = atr / last * 100
     hi20 = float(h.iloc[-21:-1].max()); lo10 = float(l.tail(int(prm("lookLow", 10))).min()); hi60 = float(h.tail(60).max())
     av20 = float(v.iloc[:-1].tail(20).mean()) or float(v.iloc[-1]); volR = float(v.iloc[-1]) / av20 if av20 else 1.0
-    trend = "up" if last > s20 > s50 else "down" if last < s20 < s50 else "side"
+    trend = "side" if young else "up" if last > s20 > s50 else "down" if last < s20 < s50 else "side"
     # 止蝕：backtest 2022–26 顯示 3 ATR 比 2.5 好；再窄（2 ATR、當日低位）反而更差
     entry = last; stop = max(lo10 - 0.2 * atr, entry - prm("stopATR", 3.0) * atr)
     target = hi60 if hi60 > entry * 1.03 else entry + prm("targetMult", 2.2) * (entry - stop)
@@ -95,7 +99,8 @@ def analyse(df, m):
     over = chg > prm("overATR", 2) * atrP; band = prm("pullBand", 0.03)
     pullback = trend == "up" and s20 * (1 - band) <= entry <= s20 * (1 + band); breakout = last > hi20 and volR > prm("volRMin", 1.3)
     chased = breakout and last > hi20 * (1 + prm("chaseMax", 0.05))  # 過咗突破位 5% 唔追
-    if trend == "down": lamp, word, setup = "🔴", "唔做", "down"; why.append("股價喺 20 日線同 50 日線之下，趨勢向下。")
+    if young: word, setup = "新上市", "new"; why.append("新上市，價錢歷史未夠 55 日，計唔到 50 日線同訊號，只供參考，唔出 🟢。")
+    elif trend == "down": lamp, word, setup = "🔴", "唔做", "down"; why.append("股價喺 20 日線同 50 日線之下，趨勢向下。")
     elif over: word, setup = "等回調", "over"; why.append(f"今日升 {chg:+.1f}%，超過兩個 ATR，追入 R:R 變差。")
     elif chased: word, setup = "等回調", "over"; why.append(f"突破咗，但已經高過 20 日高位 {(last / hi20 - 1) * 100:.0f}%，唔追。")
     elif breakout: lamp, word, setup = "🟢", "突破留意", "breakout"; why.append(f"收市高過 20 日高位，成交係平時 {volR:.1f} 倍。")
