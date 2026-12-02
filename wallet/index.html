@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-HK">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Pocket Ledger">
+<meta name="apple-mobile-web-app-title" content="慳姐記數">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
-<title>Pocket Ledger</title>
+<title>慳姐記數</title>
 <style>
   :root {
     --bg: #f4f6f5; --card: #ffffff; --ink: #14211f; --muted: #66756f; --line: #e2e8e5;
@@ -99,41 +99,55 @@
   .viewer { position: fixed; inset: 0; background: rgba(0,0,0,.92); display: none; place-items: center; z-index: 30; }
   .viewer img { max-width: 96vw; max-height: 90vh; }
   .scan-status { font-size: 13px; color: var(--brand); margin-top: 8px; min-height: 18px; }
+  /* 慳姐 roast bubble */
+  .roast { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 12px; right: 12px; max-width: 520px; margin: 0 auto;
+    display: flex; gap: 12px; align-items: flex-start; background: var(--ink); color: var(--bg); padding: 14px 16px; border-radius: 18px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.25); transform: translateY(-160%); transition: transform .35s cubic-bezier(.2,1.3,.4,1); z-index: 25; cursor: pointer; }
+  .roast.show { transform: none; }
+  .roast .ava, .say .ava { font-size: 26px; width: 44px; height: 44px; border-radius: 50%; background: #fde68a; display: grid; place-items: center; flex: none; }
+  .roast b { font-size: 13px; opacity: .7; } .roast p { margin: 2px 0 0; font-size: 15px; line-height: 1.45; }
+  .say { display: flex; gap: 12px; align-items: flex-start; margin-top: 14px; }
+  .say .bubble { background: var(--card); border: 1px solid var(--line); border-radius: 4px 18px 18px 18px; padding: 10px 14px; font-size: 15px; line-height: 1.45; }
+  .say .bubble b { display: block; font-size: 12px; color: var(--muted); }
+  .lvl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .lvl button { padding: 10px 4px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; }
+  .lvl button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 700; }
 </style>
 </head>
 <body>
 <main>
   <!-- HOME -->
   <section class="view on" id="v-home">
-    <h1>Pocket Ledger</h1>
+    <h1>慳姐記數 💅</h1>
     <div class="card hero">
       <div class="month-nav">
-        <button id="prevM" aria-label="Previous month">‹</button>
+        <button id="prevM" aria-label="上個月">‹</button>
         <span class="label" id="monthLabel"></span>
-        <button id="nextM" aria-label="Next month">›</button>
+        <button id="nextM" aria-label="下個月">›</button>
       </div>
-      <div class="label">Spent this month</div>
+      <div class="label">今個月使咗</div>
       <div class="big" id="monthTotal">£0.00</div>
       <div class="split">
-        <div> Apple Pay<b id="sumApplepay">0</b></div>
-        <div>💳 Card<b id="sumCard">0</b></div>
-        <div>💵 Cash<b id="sumCash">0</b></div>
+        <div> Pay<b id="sumApplepay">0</b></div>
+        <div>💳 碌卡<b id="sumCard">0</b></div>
+        <div>💵 現金<b id="sumCash">0</b></div>
       </div>
     </div>
-    <h2>By category</h2>
+    <div class="say"><div class="ava">💅</div><div class="bubble"><b>慳姐話</b><span id="homeRoast"></span></div></div>
+    <h2>錢去咗邊</h2>
     <div class="card" id="catBars"></div>
-    <h2>Recent</h2>
+    <h2>最近</h2>
     <div class="card" id="recent"></div>
   </section>
 
   <!-- HISTORY -->
   <section class="view" id="v-history">
-    <h1>History</h1>
+    <h1>記錄</h1>
     <div class="search">
-      <input id="q" placeholder="Search merchant or note" type="search">
+      <input id="q" placeholder="搵舖頭或備註" type="search">
       <select id="fMethod">
-        <option value="">All</option><option value="applepay">Apple Pay</option>
-        <option value="card">Card</option><option value="cash">Cash</option>
+        <option value="">全部</option><option value="applepay">Apple Pay</option>
+        <option value="card">碌卡</option><option value="cash">現金</option>
       </select>
     </div>
     <div class="card" id="historyList"></div>
@@ -141,47 +155,51 @@
 
   <!-- SETTINGS -->
   <section class="view" id="v-settings">
-    <h1>Settings</h1>
+    <h1>設定</h1>
     <div class="card">
-      <label for="currency">Currency</label>
+      <label>慳姐毒舌程度</label>
+      <div class="lvl" id="lvl">
+        <button data-l="1">😇 溫柔</button><button data-l="2">💅 毒舌</button><button data-l="3">🔥 地獄</button>
+      </div>
+      <label for="currency">貨幣</label>
       <select id="currency">
         <option value="GBP">£ GBP</option><option value="HKD">HK$ HKD</option><option value="USD">$ USD</option>
         <option value="EUR">€ EUR</option><option value="CNY">¥ CNY</option><option value="JPY">¥ JPY</option>
       </select>
-      <label for="budget">Monthly budget (optional)</label>
-      <input id="budget" type="number" inputmode="decimal" placeholder="e.g. 800">
+      <label for="budget">每月 Budget（唔填都得，不過慳姐會更難頂）</label>
+      <input id="budget" type="number" inputmode="decimal" placeholder="例如 800">
     </div>
 
-    <h2>Auto-record Apple Pay</h2>
+    <h2>自動記低 Apple Pay</h2>
     <div class="card">
-      <p class="muted" style="margin-top:0">iPhone can run a Shortcut every time you tap to pay. The Shortcut opens this link, and the payment is saved here.</p>
+      <p class="muted" style="margin-top:0">每次你拍卡，iPhone 嘅「捷徑」會自動打開呢條 link，慳姐就即刻知你使咗幾多。走唔甩㗎喇。</p>
       <ol class="steps">
-        <li>Open the <b>Shortcuts</b> app → <b>Automation</b> → <b>+</b> → <b>Transaction</b>.</li>
-        <li>Pick your cards, tick <b>Is Tapped</b>, choose <b>Run Immediately</b>, then tap <b>Next</b> → <b>New Blank Automation</b>.</li>
-        <li>Add the action <b>Open URLs</b> and paste the link below.</li>
-        <li>Replace each <code>AMOUNT</code>, <code>MERCHANT</code>, <code>CARD</code> by tapping it and choosing the matching <b>Shortcut Input</b> value (Amount, Merchant, Card or Pass).</li>
-        <li>Open this app in <b>Safari</b> (bookmark it). Payments land in Safari's copy of the app.</li>
+        <li>開 <b>捷徑 (Shortcuts)</b> app → <b>自動化 (Automation)</b> → <b>+</b> → <b>交易 (Transaction)</b>。</li>
+        <li>揀你張卡，剔 <b>已拍卡 (Is Tapped)</b>，揀 <b>立即執行 (Run Immediately)</b>，再撳 <b>下一步</b> → <b>新增空白自動化</b>。</li>
+        <li>加個動作 <b>打開 URL (Open URLs)</b>，貼底下條 link。</li>
+        <li>撳住 <code>AMOUNT</code>、<code>MERCHANT</code>、<code>CARD</code>，逐個換做 <b>捷徑輸入</b> 入面嘅 金額、商戶、卡或票證。</li>
+        <li>用 <b>Safari</b> 開呢個 app（加書籤，唔好加去主畫面），記錄先會入到同一個位。</li>
       </ol>
       <code class="url" id="shortcutUrl"></code>
-      <button class="btn ghost" id="copyUrl">Copy link</button>
-      <button class="btn ghost" id="testAuto">Send a test payment</button>
+      <button class="btn ghost" id="copyUrl">Copy 條 link</button>
+      <button class="btn ghost" id="testAuto">扮拍卡試吓</button>
     </div>
 
-    <h2>Your data</h2>
+    <h2>你嘅數據</h2>
     <div class="card">
-      <p class="muted" style="margin-top:0">Everything stays on this device. Back up now and then.</p>
-      <button class="btn ghost" id="exportCsv">Export CSV (for Excel / Sheets)</button>
-      <button class="btn ghost" id="exportJson">Download full backup (with receipts)</button>
-      <label class="btn ghost" style="text-align:center;color:var(--ink);margin-top:16px;font-size:16px">Restore backup<input type="file" id="importJson" accept="application/json" hidden></label>
+      <p class="muted" style="margin-top:0">所有嘢只係存喺呢部機，冇上雲。間唔中 backup 吓，唔好話慳姐冇提你。</p>
+      <button class="btn ghost" id="exportCsv">Export CSV（Excel / Sheets 用）</button>
+      <button class="btn ghost" id="exportJson">下載完整備份（連收據相）</button>
+      <label class="btn ghost" style="text-align:center;color:var(--ink);margin-top:16px;font-size:16px">還原備份<input type="file" id="importJson" accept="application/json" hidden></label>
     </div>
   </section>
 </main>
 
 <nav class="tabs">
-  <button data-view="home" class="on"><span>🏠</span>Home</button>
-  <button class="add" id="addBtn" aria-label="Add expense">+</button>
-  <button data-view="history"><span>📜</span>History</button>
-  <button data-view="settings"><span>⚙️</span>Settings</button>
+  <button data-view="home" class="on"><span>🏠</span>主頁</button>
+  <button class="add" id="addBtn" aria-label="記一筆">+</button>
+  <button data-view="history"><span>📜</span>記錄</button>
+  <button data-view="settings"><span>⚙️</span>設定</button>
 </nav>
 
 <!-- ADD / EDIT SHEET -->
@@ -189,53 +207,54 @@
 <div class="sheet" id="sheet">
   <div class="grab"></div>
   <div class="sheet-head">
-    <button id="cancelTx">Cancel</button>
-    <b id="sheetTitle">New expense</b>
-    <button id="saveTxTop">Save</button>
+    <button id="cancelTx">取消</button>
+    <b id="sheetTitle">記一筆</b>
+    <button id="saveTxTop">儲存</button>
   </div>
 
-  <label>Receipt</label>
+  <label>收據</label>
   <div class="receipt-box" id="receiptBox">
-    <img id="receiptPreview" hidden alt="Receipt">
-    <div id="receiptHint">Snap or upload a receipt. I'll try to read the total, shop and date.</div>
+    <img id="receiptPreview" hidden alt="收據">
+    <div id="receiptHint">影張收據，慳姐幫你睇總數、舖頭同日期。</div>
     <div class="receipt-actions" style="margin-top:10px">
-      <label>📷 Camera<input type="file" accept="image/*" capture="environment" id="receiptCam" hidden></label>
-      <label>🖼️ Photo<input type="file" accept="image/*" id="receiptPick" hidden></label>
-      <button type="button" id="receiptRemove" hidden>Remove</button>
+      <label>📷 影相<input type="file" accept="image/*" capture="environment" id="receiptCam" hidden></label>
+      <label>🖼️ 相簿<input type="file" accept="image/*" id="receiptPick" hidden></label>
+      <button type="button" id="receiptRemove" hidden>刪除相</button>
     </div>
     <div class="scan-status" id="scanStatus"></div>
   </div>
 
-  <label for="fAmount">Amount</label>
+  <label for="fAmount">銀碼</label>
   <input id="fAmount" class="amount-input" type="text" inputmode="decimal" placeholder="0.00">
 
-  <label>Paid with</label>
+  <label>點俾錢</label>
   <div class="seg" id="fMethodSeg">
-    <button data-m="cash" class="on">💵 Cash</button>
-    <button data-m="applepay"> Apple Pay</button>
-    <button data-m="card">💳 Card</button>
+    <button data-m="cash" class="on">💵 現金</button>
+    <button data-m="applepay"> Pay</button>
+    <button data-m="card">💳 碌卡</button>
   </div>
 
-  <label for="fMerchant">Where</label>
-  <input id="fMerchant" placeholder="e.g. Tesco, Pret, Uber" autocomplete="off">
+  <label for="fMerchant">喺邊度使</label>
+  <input id="fMerchant" placeholder="例如 Tesco、Pret、Uber" autocomplete="off">
 
-  <label>Category</label>
+  <label>類別</label>
   <div class="cats" id="fCats"></div>
 
   <div class="row2">
-    <div><label for="fDate">Date</label><input id="fDate" type="date"></div>
-    <div><label for="fTime">Time</label><input id="fTime" type="time"></div>
+    <div><label for="fDate">日期</label><input id="fDate" type="date"></div>
+    <div><label for="fTime">時間</label><input id="fTime" type="time"></div>
   </div>
 
-  <label for="fNote">Note</label>
-  <textarea id="fNote" rows="2" placeholder="Optional"></textarea>
+  <label for="fNote">備註</label>
+  <textarea id="fNote" rows="2" placeholder="有咩想解釋俾慳姐聽？"></textarea>
 
-  <button class="btn" id="saveTx">Save</button>
-  <button class="btn danger" id="deleteTx" hidden>Delete</button>
+  <button class="btn" id="saveTx">儲存</button>
+  <button class="btn danger" id="deleteTx" hidden>刪除</button>
 </div>
 
-<div class="viewer" id="viewer"><img id="viewerImg" alt="Receipt"></div>
+<div class="viewer" id="viewer"><img id="viewerImg" alt="收據"></div>
 <div class="toast" id="toast"></div>
+<div class="roast" id="roast"><div class="ava">💅</div><div><b>慳姐</b><p id="roastText"></p></div></div>
 
 <script>
 /* ---------- Storage (IndexedDB, keeps receipt photos as Blobs) ---------- */
@@ -262,26 +281,100 @@ const DB = (() => {
 })();
 
 /* ---------- Settings ---------- */
-const settings = Object.assign({ currency: 'GBP', budget: '' }, JSON.parse(localStorage.getItem('pl-settings') || '{}'));
+const settings = Object.assign({ currency: 'GBP', budget: '', roast: 2 }, JSON.parse(localStorage.getItem('pl-settings') || '{}'));
 const saveSettings = () => localStorage.setItem('pl-settings', JSON.stringify(settings));
-const fmt = n => new Intl.NumberFormat(undefined, { style: 'currency', currency: settings.currency }).format(n || 0);
+const fmt = n => new Intl.NumberFormat('en-GB', { style: 'currency', currency: settings.currency }).format(n || 0);
+const LOCALE = 'zh-HK';
 
 /* ---------- Categories & auto-categorise ---------- */
 const CATS = [
-  ['food', '🍜', 'Food'], ['groceries', '🛒', 'Groceries'], ['transport', '🚇', 'Transport'], ['shopping', '🛍️', 'Shopping'],
-  ['bills', '🧾', 'Bills'], ['fun', '🎬', 'Fun'], ['health', '💊', 'Health'], ['other', '✨', 'Other'],
+  ['food', '🍜', '食嘢'], ['groceries', '🛒', '買餸'], ['transport', '🚇', '交通'], ['shopping', '🛍️', '購物'],
+  ['bills', '🧾', '帳單'], ['fun', '🎬', '玩樂'], ['health', '💊', '健康'], ['other', '✨', '其他'],
 ];
 const CAT = Object.fromEntries(CATS.map(([k, e, n]) => [k, { e, n }]));
 const RULES = [
-  ['groceries', /tesco|sainsbury|asda|aldi|lidl|waitrose|morrisons|co-?op|m&s food|ocado|wellcome|parknshop|park n shop|whole ?foods|trader joe/i],
-  ['food', /pret|starbucks|costa|mcdonald|kfc|nando|greggs|deliveroo|uber ?eats|just ?eat|cafe|coffee|restaurant|pizza|burger|sushi|wagamama|itsu|leon|subway|bakery|tea/i],
-  ['transport', /tfl|uber(?! ?eats)|bolt|lyft|trainline|national rail|mtr|octopus|bus|taxi|shell|bp |esso|petrol|parking|citymapper/i],
-  ['shopping', /amazon|apple store|uniqlo|zara|h&m|primark|boots|argos|ikea|john lewis|ebay|asos|shein/i],
-  ['bills', /vodafone|ee |o2|three|giffgaff|thames water|octopus energy|british gas|council|netflix|spotify|icloud|apple\.com\/bill|rent/i],
-  ['fun', /cinema|odeon|vue|cineworld|steam|playstation|nintendo|ticketmaster|bar |pub|club/i],
-  ['health', /pharmacy|superdrug|gym|puregym|nhs|dentist|clinic|optician/i],
+  ['groceries', /tesco|sainsbury|asda|aldi|lidl|waitrose|morrisons|co-?op|m&s food|ocado|wellcome|惠康|parknshop|park n shop|百佳|whole ?foods|trader joe/i],
+  ['food', /pret|starbucks|costa|mcdonald|麥當勞|kfc|nando|greggs|deliveroo|uber ?eats|just ?eat|foodpanda|cafe|coffee|restaurant|pizza|burger|sushi|wagamama|itsu|leon|subway|bakery|tea|茶餐廳|大家樂|美心/i],
+  ['transport', /tfl|uber(?! ?eats)|bolt|lyft|trainline|national rail|mtr|港鐵|octopus|八達通|bus|taxi|的士|shell|bp |esso|petrol|parking|citymapper/i],
+  ['shopping', /amazon|apple store|uniqlo|zara|h&m|primark|boots|argos|ikea|john lewis|ebay|asos|shein|taobao|淘寶/i],
+  ['bills', /vodafone|ee |o2|three|giffgaff|thames water|octopus energy|british gas|council|netflix|spotify|icloud|apple\.com\/bill|rent|disney\+/i],
+  ['fun', /cinema|odeon|vue|cineworld|steam|playstation|nintendo|ticketmaster|bar |pub|club|karaoke|neway/i],
+  ['health', /pharmacy|superdrug|gym|puregym|nhs|dentist|clinic|optician|watsons|屈臣氏/i],
 ];
 const guessCat = m => (RULES.find(([, re]) => re.test(m || '')) || ['other'])[0];
+
+/* ---------- 慳姐's roasts: [溫柔, 毒舌, 地獄] per category ---------- */
+const ROAST = {
+  food: [
+    ['食飽先有力搵錢，記得飲水 💧', '{m}？唔錯喎，下次試吓自己煮？'],
+    ['{amt} 一餐，你個胃係咪 VIP 會員？', '又食？你個錢包都未消化完。', '外賣 app 應該派返啲股份俾你。'],
+    ['你唔係肚餓，你係悶。{amt} 買個情緒價值。', '照咁食落去，你嘅存款同你條腰會一齊走樣。', '{m} 多謝你長期贊助。'],
+  ],
+  groceries: [
+    ['買餸自己煮，慳家之選 👍', '識得買餸，你已經贏咗一半人。'],
+    ['買咗 {amt} 餸，希望唔係最後全部擺到壞。', '雪櫃：又嚟？上個禮拜啲菜仲喺度喎。'],
+    ['你上次買嘅西蘭花而家仲喺雪櫃度發緊霉。', '{amt} 買餸，然後今晚照叫外賣，我估中未？'],
+  ],
+  transport: [
+    ['出入平安～', '搭車都要錢，冇計，記低咗。'],
+    ['{amt} 車費？你對腳係擺設？', 'Uber 司機多謝你養佢一家。'],
+    ['行路唔使錢，仲可以減肥。一舉兩得你都唔要。', '{amt} 買少十五分鐘步行，你真係好有錢。'],
+  ],
+  shopping: [
+    ['偶爾獎勵吓自己都 OK 嘅 🛍️', '買咗啲咩好嘢？用得開心就值。'],
+    ['你唔係需要佢，你係想要佢。', '{amt}。件嘢到咗之後你仲會望佢幾多次？'],
+    ['衣櫃：我已經冇位喇，你仲買？', '購物車清空咗，你個戶口都差唔多。', '{amt}，又一件「遲啲會用」嘅嘢。'],
+  ],
+  bills: [
+    ['準時交帳單，大人嘅日常 🧾', '交咗就安心，做得好。'],
+    ['成年人嘅浪漫：準時交 {amt} 帳單。', '又一個月費？你記唔記得 cancel 上個月嗰幾個？'],
+    ['Netflix、Spotify、iCloud… 你以為訂閱唔使錢？', '{amt}，你訂咗但冇用嘅嘢加埋夠食一餐好嘅。'],
+  ],
+  fun: [
+    ['玩得開心！快樂都要投資嘅 🎉', '識得放鬆好重要～'],
+    ['{amt} 換一晚開心，聽朝嘅你會唔會多謝你？', '玩得好盡喎，張卡都好盡。'],
+    ['快樂好短暫，月尾張帳單好長久。', '{amt}。我希望你玩到值，因為我睇唔出值。'],
+  ],
+  health: [
+    ['健康最緊要，呢筆錢使得好 💪', '照顧好自己，記低咗～'],
+    ['Gym 費都交咗，你今個月去咗幾多次？', '{amt} 買健康，好過買病。'],
+    ['{amt} 買健康，前提係你真係有去。', '買維他命唔會令你瞓夠八粒鐘喎。'],
+  ],
+  other: [
+    ['記低咗～', '收到，幫你 keep 住。'],
+    ['「其他」？好神秘喎，係咪唔想俾我知？', '{amt} 使咗喺「其他」，我記住咗。'],
+    ['揀「其他」嘅人，通常心入面知自己做錯嘢。', '{amt}，連類別都唔敢揀，我明白嘅。'],
+  ],
+};
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
+
+function roastFor(tx, all) {
+  const lvl = Math.min(3, Math.max(1, +settings.roast || 2)) - 1;
+  const d = new Date(tx.date), sameDay = t => new Date(t.date).toDateString() === d.toDateString();
+  const v = { amt: fmt(tx.amount), m: tx.merchant || '佢', time: `${d.getHours()}:${pad(d.getMinutes())}` };
+  const situations = [];
+  if (settings.budget) {
+    const monthSum = all.filter(t => { const x = new Date(t.date); return x.getFullYear() === d.getFullYear() && x.getMonth() === d.getMonth(); }).reduce((s, t) => s + t.amount, 0);
+    const b = +settings.budget;
+    if (monthSum > b) { v.over = fmt(monthSum - b); return pick([['今個月 Budget 超咗 {over}，唔緊要，下個月再努力 🌱'], ['恭喜，今個月爆 Budget {over}。掌聲 👏', 'Budget 係用嚟參考，唔係用嚟遵守，係咪？（超咗 {over}）'], ['Budget 爆咗 {over}。你個 Budget 唔係上限，係起步點。', '超支 {over}。我已經冇嘢想講，你自己同張卡傾。']][lvl].map(s => fill(s, v))); }
+    if (monthSum > b * 0.8) { v.left = fmt(b - monthSum); situations.push([`Budget 仲剩 {left}，慢慢使啦～`, `Budget 剩返 {left}，小心啲，我睇住你 👀`, `Budget 剩 {left}。照你咁嘅速度，聽日就冇。`][lvl]); }
+  }
+  const coffee = /starbucks|costa|pret|coffee|cafe|caffe|咖啡/i;
+  if (coffee.test(tx.merchant)) { v.n = all.filter(t => sameDay(t) && coffee.test(t.merchant)).length; if (v.n >= 2) situations.push([`今日第 {n} 杯咖啡，記得都要飲水呀 💧`, `今日第 {n} 杯咖啡。你啲血係咪已經變咗 latte？`, `第 {n} 杯。你唔係需要咖啡因，你需要瞓覺同自律。`][lvl]); }
+  if (d.getHours() >= 23 || d.getHours() < 5) situations.push([`咁夜仲使錢？早啲瞓啦 🌙`, `{time} 仲碌卡？瞓覺係唔使錢㗎。`, `{time}。夜晚嘅你同錢包都冇自控能力。`][lvl]);
+  if (tx.amount >= 100) situations.push([`{amt}，大手筆喎！希望值得 ✨`, `{amt}！等我坐低先。`, `{amt}。我要去飲杯水冷靜吓。`][lvl]);
+  if (tx.amount < 2) situations.push([`{amt} 都記，好認真，讚 👍`, `{amt} 都記？好，我欣賞你嘅執著。`, `{amt} 你就記得好清楚，大數就扮睇唔到。`][lvl]);
+  if (tx.method === 'cash' && Math.random() < 0.3) situations.push([`用現金都記低，好自律 💵`, `用現金？好復古喎，記得攞埋收據。`, `用現金以為冇咁痛？錢都係錢嚟㗎。`][lvl]);
+  const line = situations.length && Math.random() < 0.7 ? pick(situations) : pick((ROAST[tx.category] || ROAST.other)[lvl]);
+  return fill(line, v);
+}
+
+let roastTimer;
+function showRoast(text) {
+  $('#roastText').textContent = text; $('#roast').classList.add('show');
+  clearTimeout(roastTimer); roastTimer = setTimeout(() => $('#roast').classList.remove('show'), 6500);
+}
 
 /* ---------- Helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -297,7 +390,7 @@ const pad = n => String(n).padStart(2, '0');
 const localDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const localTime = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); };
-const METHOD_LABEL = { applepay: 'Apple Pay', card: 'Card', cash: 'Cash' };
+const METHOD_LABEL = { applepay: 'Apple Pay', card: '碌卡', cash: '現金' };
 
 async function compressImage(file, max = 1400) {
   const img = await createImageBitmap(file);
@@ -310,8 +403,6 @@ async function compressImage(file, max = 1400) {
 /* ---------- State & rendering ---------- */
 let txs = [];
 let viewMonth = new Date(); viewMonth.setDate(1);
-const urls = new Map(); // id -> object URL for receipt thumbnails
-const receiptUrl = tx => { if (!tx.receipt) return null; if (!urls.has(tx.id)) urls.set(tx.id, URL.createObjectURL(tx.receipt)); return urls.get(tx.id); };
 
 async function load() { txs = (await DB.all()).sort((a, b) => b.date.localeCompare(a.date)); render(); }
 
@@ -321,7 +412,7 @@ function txRow(tx) {
   const el = document.createElement('div'); el.className = 'tx';
   el.innerHTML = `<div class="ico">${c.e}</div>
     <div class="mid"><div class="name"></div>
-      <div class="sub"><span class="pill ${tx.method}">${METHOD_LABEL[tx.method]}</span><span>${localTime(d)}</span>${tx.receipt ? '<span class="clip">📎</span>' : ''}${tx.source === 'auto' ? '<span>· auto</span>' : ''}</div></div>
+      <div class="sub"><span class="pill ${tx.method}">${METHOD_LABEL[tx.method]}</span><span>${localTime(d)}</span>${tx.receipt ? '<span class="clip">📎</span>' : ''}${tx.source === 'auto' ? '<span>· 自動</span>' : ''}</div></div>
     <div class="val">−${fmt(tx.amount)}</div>`;
   el.querySelector('.name').textContent = tx.merchant || c.n;
   el.onclick = () => openSheet(tx);
@@ -333,15 +424,32 @@ function renderList(container, list, emptyMsg) {
   if (!list.length) { container.innerHTML = `<div class="empty">${emptyMsg}</div>`; return; }
   let lastDay = '';
   for (const tx of list) {
-    const day = new Date(tx.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+    const day = new Date(tx.date).toLocaleDateString(LOCALE, { month: 'long', day: 'numeric', weekday: 'short' });
     if (day !== lastDay) { const h = document.createElement('div'); h.className = 'day'; h.textContent = day; container.append(h); lastDay = day; }
     container.append(txRow(tx));
   }
 }
 
+function homeLine(month, total, byCat) {
+  const lvl = Math.min(3, Math.max(1, +settings.roast || 2)) - 1;
+  const now = new Date(), isThis = viewMonth.getFullYear() === now.getFullYear() && viewMonth.getMonth() === now.getMonth();
+  if (!month.length) return isThis ? ['今個月仲未使錢，好叻呀 🌱', '今個月仲未使錢？你係咪病咗？', '一筆都冇？你係唔記得記，定係真係冇出門口？'][lvl] : '呢個月冇記錄。';
+  const top = byCat[0];
+  const v = { cat: top.n, amt: fmt(top.v), total: fmt(total) };
+  if (settings.budget && isThis) {
+    const b = +settings.budget, used = Math.round(total / b * 100);
+    const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), passed = Math.round(now.getDate() / days * 100);
+    v.used = used; v.passed = passed;
+    if (used > 100) return fill(['今個月超咗少少 Budget，下個月一齊努力 💪', 'Budget 用咗 {used}%。數學唔係你強項，係咪？', '{used}%。Budget 喺你眼中只係一個建議。'][lvl], v);
+    if (used > passed + 10) return fill(['呢個月過咗 {passed}%，Budget 用咗 {used}%，慢慢嚟～', '呢個月先過咗 {passed}%，你已經用咗 Budget 嘅 {used}%。好有效率。', '{passed}% 嘅時間，{used}% 嘅 Budget。月尾食空氣啦。'][lvl], v);
+    return fill(['Budget 用咗 {used}%，控制得好好 👍', 'Budget 用咗 {used}%，暫時仲算乖。我睇住你 👀', '{used}%，今次算你好彩。唔好得意忘形。'][lvl], v);
+  }
+  return fill(['今個月最多錢使喺{cat}（{amt}），都幾合理～', '今個月最大筆係{cat}，{amt}。我唔講嘢，你自己諗。', '{cat}食咗你 {amt}。成個月總共 {total}，你仲諗住儲錢？'][lvl], v);
+}
+
 function render() {
   const y = viewMonth.getFullYear(), m = viewMonth.getMonth();
-  $('#monthLabel').textContent = viewMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  $('#monthLabel').textContent = viewMonth.toLocaleDateString(LOCALE, { year: 'numeric', month: 'long' });
   const month = txs.filter(t => { const d = new Date(t.date); return d.getFullYear() === y && d.getMonth() === m; });
   const sum = arr => arr.reduce((s, t) => s + t.amount, 0);
   const total = sum(month);
@@ -352,16 +460,17 @@ function render() {
   const max = byCat[0]?.v || 1;
   $('#catBars').innerHTML = byCat.length ? byCat.map(c =>
     `<div class="bar-row"><span>${c.e} ${c.n}</span><div class="bar"><i style="width:${(c.v / max * 100).toFixed(1)}%"></i></div><span class="amt">${fmt(c.v)}</span></div>`
-  ).join('') : '<div class="empty">Nothing spent this month yet.</div>';
+  ).join('') : '<div class="empty">今個月仲未使錢。</div>';
+  $('#homeRoast').textContent = homeLine(month, total, byCat);
 
-  renderList($('#recent'), month.slice(0, 8), 'Tap + to add your first expense.');
+  renderList($('#recent'), month.slice(0, 8), '撳 <b>+</b> 記低第一筆，慳姐等緊你。');
   renderHistory();
 }
 
 function renderHistory() {
   const q = $('#q').value.trim().toLowerCase(), fm = $('#fMethod').value;
   const list = txs.filter(t => (!fm || t.method === fm) && (!q || (t.merchant + ' ' + (t.note || '') + ' ' + (CAT[t.category]?.n || '')).toLowerCase().includes(q)));
-  renderList($('#historyList'), list, 'No matching expenses.');
+  renderList($('#historyList'), list, '搵唔到喎。');
 }
 
 /* ---------- Tabs ---------- */
@@ -373,6 +482,7 @@ document.querySelectorAll('nav.tabs [data-view]').forEach(b => b.onclick = () =>
 $('#prevM').onclick = () => { viewMonth.setMonth(viewMonth.getMonth() - 1); render(); };
 $('#nextM').onclick = () => { viewMonth.setMonth(viewMonth.getMonth() + 1); render(); };
 $('#q').oninput = renderHistory; $('#fMethod').onchange = renderHistory;
+$('#roast').onclick = () => $('#roast').classList.remove('show');
 
 /* ---------- Add / edit sheet ---------- */
 let editing = null, formMethod = 'cash', formCat = 'other', formReceipt = null, catTouched = false;
@@ -393,7 +503,7 @@ function setReceipt(blob) {
 function openSheet(tx = null) {
   editing = tx;
   const d = tx ? new Date(tx.date) : new Date();
-  $('#sheetTitle').textContent = tx ? 'Edit expense' : 'New expense';
+  $('#sheetTitle').textContent = tx ? '改一筆' : '記一筆';
   $('#fAmount').value = tx ? tx.amount.toFixed(2) : '';
   $('#fMerchant').value = tx?.merchant || '';
   $('#fNote').value = tx?.note || '';
@@ -408,7 +518,7 @@ function closeSheet() { $('#sheet').classList.remove('open'); setTimeout(() => $
 
 async function saveForm() {
   const amount = parseAmount($('#fAmount').value);
-  if (!(amount > 0)) { toast('Enter an amount'); $('#fAmount').focus(); return; }
+  if (!(amount > 0)) { toast('銀碼呢？唔好扮冇使過錢。'); $('#fAmount').focus(); return; }
   const date = new Date(`${$('#fDate').value}T${$('#fTime').value || '12:00'}`);
   const tx = {
     ...(editing || { id: uid(), source: 'manual', createdAt: Date.now() }),
@@ -416,14 +526,15 @@ async function saveForm() {
     merchant: $('#fMerchant').value.trim(), note: $('#fNote').value.trim(),
     date: (isNaN(date) ? new Date() : date).toISOString(), receipt: formReceipt,
   };
-  urls.delete(tx.id);
-  await DB.put(tx); closeSheet(); toast(editing ? 'Updated' : `Saved ${fmt(amount)}`); load();
+  const wasEdit = !!editing;
+  await DB.put(tx); closeSheet(); await load();
+  if (wasEdit) toast('改好咗'); else showRoast(roastFor(tx, txs));
 }
 
 $('#addBtn').onclick = () => openSheet();
 $('#cancelTx').onclick = closeSheet; $('#sheetBg').onclick = closeSheet;
 $('#saveTx').onclick = saveForm; $('#saveTxTop').onclick = saveForm;
-$('#deleteTx').onclick = async () => { if (editing && confirm('Delete this expense?')) { await DB.del(editing.id); closeSheet(); toast('Deleted'); load(); } };
+$('#deleteTx').onclick = async () => { if (editing && confirm('真係刪？刪咗唔代表冇使過喎。')) { await DB.del(editing.id); closeSheet(); toast('刪咗，當冇發生過 🙈'); load(); } };
 $('#receiptRemove').onclick = () => setReceipt(null);
 $('#receiptPreview').onclick = () => { $('#viewerImg').src = $('#receiptPreview').src; $('#viewer').style.display = 'grid'; };
 $('#viewer').onclick = () => $('#viewer').style.display = 'none';
@@ -446,16 +557,16 @@ const loadTesseract = () => tesseractP ||= new Promise((res, rej) => {
 async function scanReceipt(blob) {
   const st = $('#scanStatus');
   try {
-    st.textContent = 'Reading receipt…';
+    st.textContent = '慳姐睇緊張收據…';
     const T = await loadTesseract();
-    const { data } = await T.recognize(blob, 'eng', { logger: m => { if (m.status === 'recognizing text') st.textContent = `Reading receipt… ${Math.round(m.progress * 100)}%`; } });
+    const { data } = await T.recognize(blob, 'eng', { logger: m => { if (m.status === 'recognizing text') st.textContent = `慳姐睇緊張收據… ${Math.round(m.progress * 100)}%`; } });
     const found = parseReceipt(data.text);
     const filled = [];
-    if (found.amount && !$('#fAmount').value) { $('#fAmount').value = found.amount.toFixed(2); filled.push('total'); }
-    if (found.merchant && !$('#fMerchant').value) { $('#fMerchant').value = found.merchant; if (!catTouched) setCat(guessCat(found.merchant)); filled.push('shop'); }
-    if (found.date) { $('#fDate').value = found.date; filled.push('date'); }
-    st.textContent = filled.length ? `Filled in ${filled.join(', ')}. Check they look right.` : "Couldn't read it clearly. The photo is still attached.";
-  } catch { st.textContent = 'Photo attached (text reading needs internet).'; }
+    if (found.amount && !$('#fAmount').value) { $('#fAmount').value = found.amount.toFixed(2); filled.push('總數'); }
+    if (found.merchant && !$('#fMerchant').value) { $('#fMerchant').value = found.merchant; if (!catTouched) setCat(guessCat(found.merchant)); filled.push('舖頭'); }
+    if (found.date) { $('#fDate').value = found.date; filled.push('日期'); }
+    st.textContent = filled.length ? `幫你填咗${filled.join('、')}，自己 check 吓啱唔啱。` : '張相太矇，慳姐睇唔清。不過相已經夾咗落去。';
+  } catch { st.textContent = '相夾咗落去喇（讀字要上網）。'; }
 }
 
 function parseReceipt(text) {
@@ -476,54 +587,59 @@ function parseReceipt(text) {
 /* ---------- Auto-import from iPhone Shortcut (via link) ---------- */
 async function importFromUrl() {
   const p = new URLSearchParams(location.search);
-  if (!p.has('amount')) return;
+  if (!p.has('amount')) return null;
   history.replaceState(null, '', location.pathname); // so a reload doesn't add it twice
   const amount = parseAmount(p.get('amount'));
-  if (!(amount > 0)) { toast("Couldn't read the amount from the Shortcut"); return; }
+  if (!(amount > 0)) { toast('捷徑俾嘅銀碼睇唔明喎'); return null; }
   const merchant = (p.get('merchant') || '').trim();
   const card = (p.get('card') || '').trim();
   const recent = (await DB.all()).find(t => t.source === 'auto' && t.amount === amount && t.merchant === merchant && Date.now() - t.createdAt < 120000);
-  if (recent) return;
+  if (recent) return null;
   const method = ['cash', 'card', 'applepay'].includes(p.get('method')) ? p.get('method') : 'applepay';
-  await DB.put({ id: uid(), amount, merchant, method, category: guessCat(merchant), note: card ? `Paid with ${card}` : '',
-    date: new Date().toISOString(), receipt: null, source: 'auto', createdAt: Date.now() });
-  toast(`✓ Recorded ${fmt(amount)}${merchant ? ' at ' + merchant : ''}`);
+  const tx = { id: uid(), amount, merchant, method, category: guessCat(merchant), note: card ? `用 ${card} 俾` : '',
+    date: new Date().toISOString(), receipt: null, source: 'auto', createdAt: Date.now() };
+  await DB.put(tx);
+  return tx;
 }
 
 /* ---------- Settings & data ---------- */
 const appUrl = location.origin + location.pathname;
 $('#shortcutUrl').textContent = `${appUrl}?amount=AMOUNT&merchant=MERCHANT&card=CARD`;
-$('#copyUrl').onclick = async () => { try { await navigator.clipboard.writeText($('#shortcutUrl').textContent); toast('Link copied'); } catch { toast('Long-press the link to copy'); } };
+$('#copyUrl').onclick = async () => { try { await navigator.clipboard.writeText($('#shortcutUrl').textContent); toast('Copy 咗'); } catch { toast('長按條 link 嚟 copy'); } };
 $('#testAuto').onclick = () => { location.href = `${appUrl}?amount=${encodeURIComponent('£3.45')}&merchant=Test%20Coffee&card=Test%20Card`; };
 $('#currency').value = settings.currency; $('#budget').value = settings.budget;
 $('#currency').onchange = e => { settings.currency = e.target.value; saveSettings(); render(); };
 $('#budget').onchange = e => { settings.budget = e.target.value; saveSettings(); render(); };
+const LVL_INTRO = ['好啦，我會溫柔啲 😇', '正常發揮 💅', '你自己揀㗎，唔好喊 🔥'];
+const setLvl = l => document.querySelectorAll('#lvl button').forEach(b => b.classList.toggle('on', +b.dataset.l === +l));
+setLvl(settings.roast);
+$('#lvl').onclick = e => { const b = e.target.closest('button'); if (!b) return; settings.roast = +b.dataset.l; saveSettings(); setLvl(settings.roast); render(); showRoast(LVL_INTRO[settings.roast - 1]); };
 
 const download = (name, blob) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
 $('#exportCsv').onclick = () => {
   const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const rows = [['Date', 'Time', 'Amount', 'Currency', 'Merchant', 'Category', 'Paid with', 'Note', 'Has receipt']]
-    .concat(txs.map(t => { const d = new Date(t.date); return [localDate(d), localTime(d), t.amount.toFixed(2), settings.currency, t.merchant, CAT[t.category]?.n, METHOD_LABEL[t.method], t.note, t.receipt ? 'yes' : 'no']; }));
-  download(`pocket-ledger-${localDate(new Date())}.csv`, new Blob([rows.map(r => r.map(esc).join(',')).join('\n')], { type: 'text/csv' }));
+  const rows = [['日期', '時間', '銀碼', '貨幣', '舖頭', '類別', '點俾錢', '備註', '有收據']]
+    .concat(txs.map(t => { const d = new Date(t.date); return [localDate(d), localTime(d), t.amount.toFixed(2), settings.currency, t.merchant, CAT[t.category]?.n, METHOD_LABEL[t.method], t.note, t.receipt ? '有' : '冇']; }));
+  download(`慳姐記數-${localDate(new Date())}.csv`, new Blob(['﻿' + rows.map(r => r.map(esc).join(',')).join('\n')], { type: 'text/csv' }));
 };
 const blobToData = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
 $('#exportJson').onclick = async () => {
   const out = await Promise.all(txs.map(async t => ({ ...t, receipt: t.receipt ? await blobToData(t.receipt) : null })));
-  download(`pocket-ledger-backup-${localDate(new Date())}.json`, new Blob([JSON.stringify({ settings, txs: out })], { type: 'application/json' }));
+  download(`慳姐記數-backup-${localDate(new Date())}.json`, new Blob([JSON.stringify({ settings, txs: out })], { type: 'application/json' }));
 };
 $('#importJson').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
     const data = JSON.parse(await f.text());
-    if (!confirm(`Restore ${data.txs.length} expenses? Matching entries will be overwritten.`)) return;
+    if (!confirm(`還原 ${data.txs.length} 筆記錄？一樣嘅會被覆蓋。`)) return;
     for (const t of data.txs) await DB.put({ ...t, receipt: t.receipt ? await (await fetch(t.receipt)).blob() : null });
-    if (data.settings) { Object.assign(settings, data.settings); saveSettings(); $('#currency').value = settings.currency; $('#budget').value = settings.budget; }
-    toast('Backup restored'); load();
-  } catch { toast("That file isn't a Pocket Ledger backup"); }
+    if (data.settings) { Object.assign(settings, data.settings); saveSettings(); $('#currency').value = settings.currency; $('#budget').value = settings.budget; setLvl(settings.roast); }
+    toast('備份還原咗'); load();
+  } catch { toast('呢個唔係慳姐記數嘅備份喎'); }
 };
 
 /* ---------- Boot ---------- */
-importFromUrl().then(load);
+importFromUrl().then(async tx => { await load(); if (tx) showRoast(`✓ 記低咗 ${fmt(tx.amount)}${tx.merchant ? '（' + tx.merchant + '）' : ''}。` + roastFor(tx, txs)); });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
 </script>
 </body>
