@@ -1,8 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#0f766e"/>
-  <rect x="96" y="150" width="320" height="230" rx="40" fill="#ffffff"/>
-  <rect x="96" y="150" width="320" height="64" rx="32" fill="#99f6e4"/>
-  <circle cx="350" cy="296" r="30" fill="#0f766e"/>
-  <rect x="136" y="280" width="130" height="18" rx="9" fill="#cbd5d1"/>
-  <rect x="136" y="314" width="90" height="18" rx="9" fill="#cbd5d1"/>
+  <rect width="512" height="512" rx="112" fill="#181512"/>
+  <circle cx="256" cy="256" r="150" fill="none" stroke="#f6a72a" stroke-width="22"/>
+  <text x="256" y="318" text-anchor="middle" font-family="-apple-system, 'PingFang HK', 'Microsoft JhengHei', sans-serif" font-size="170" font-weight="800" fill="#f6a72a">慳</text>
 </svg>

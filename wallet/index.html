@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f766e">
+<meta name="theme-color" content="#181512">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="慳姐記數">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -12,132 +13,217 @@
 <title>慳姐記數</title>
 <style>
   :root {
-    --bg: #f4f6f5; --card: #ffffff; --ink: #14211f; --muted: #66756f; --line: #e2e8e5;
-    --brand: #0f766e; --brand-soft: #d9f0ec; --danger: #c2410c;
-    --pay: #111827; --cardc: #2563eb; --cash: #15803d;
-    --radius: 18px;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #0d1513; --card: #16211e; --ink: #e8f0ed; --muted: #93a39d; --line: #24332f;
-      --brand: #2dd4bf; --brand-soft: #123a35; --pay: #e5e7eb; --cardc: #60a5fa; --cash: #4ade80; }
+    --bg: #181512; --card: #24201c; --card2: #2e2924; --line: #37312a;
+    --ink: #f5efe6; --muted: #8e867b; --amber: #f6a72a; --amber-ink: #2a1a02; --amber-soft: #3a2c17;
+    --teal: #5fae9f; --teal-ink: #0d2420; --red: #e5604f; --radius: 18px;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; background: var(--bg); color: var(--ink);
-    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 560px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 16px 110px; }
-  h1 { font-size: 22px; margin: 4px 0 14px; }
-  h2 { font-size: 15px; color: var(--muted); font-weight: 600; margin: 22px 0 8px; text-transform: uppercase; letter-spacing: .04em; }
-  .card { background: var(--card); border-radius: var(--radius); padding: 16px; border: 1px solid var(--line); }
-  .hero { background: var(--brand); color: #fff; border: none; }
-  @media (prefers-color-scheme: dark) { .hero { color: #04201c; } }
-  .hero .label { opacity: .85; font-size: 14px; }
-  .hero .big { font-size: 38px; font-weight: 700; letter-spacing: -.02em; margin: 2px 0 10px; }
-  .month-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
-  .month-nav button { background: rgba(255,255,255,.18); color: inherit; border: 0; border-radius: 10px; width: 36px; height: 32px; font-size: 18px; }
-  .split { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .split div { background: rgba(255,255,255,.14); border-radius: 12px; padding: 8px 10px; font-size: 13px; }
-  .split b { display: block; font-size: 16px; }
-  .bar-row { display: grid; grid-template-columns: 110px 1fr 76px; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; }
-  .bar { height: 10px; background: var(--line); border-radius: 6px; overflow: hidden; }
-  .bar i { display: block; height: 100%; background: var(--brand); border-radius: 6px; }
-  .bar-row .amt { text-align: right; font-variant-numeric: tabular-nums; }
-  .tx { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--line); cursor: pointer; }
-  .tx:last-child { border-bottom: 0; }
-  .tx .ico { width: 40px; height: 40px; border-radius: 12px; background: var(--brand-soft); display: grid; place-items: center; font-size: 20px; flex: none; }
-  .tx .mid { flex: 1; min-width: 0; }
-  .tx .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tx .sub { color: var(--muted); font-size: 13px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .tx .val { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
-  .pill { font-size: 11px; padding: 1px 7px; border-radius: 99px; color: #fff; font-weight: 600; }
-  .pill.applepay { background: var(--pay); color: var(--bg); } .pill.card { background: var(--cardc); } .pill.cash { background: var(--cash); }
-  .clip { font-size: 13px; }
-  .day { color: var(--muted); font-size: 13px; font-weight: 600; margin: 16px 4px 2px; }
-  .empty { text-align: center; color: var(--muted); padding: 30px 10px; }
-  nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line);
-    display: flex; justify-content: space-around; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); z-index: 5; }
-  nav.tabs button { background: none; border: 0; color: var(--muted); font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 64px; }
-  nav.tabs button span { font-size: 20px; }
-  nav.tabs button.on { color: var(--brand); font-weight: 600; }
-  nav.tabs .add { background: var(--brand); color: #fff; width: 56px; height: 56px; border-radius: 50%; font-size: 30px; margin-top: -22px; min-width: 0; justify-content: center; box-shadow: 0 6px 16px rgba(15,118,110,.35); }
-  @media (prefers-color-scheme: dark) { nav.tabs .add { color: #04201c; } }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); color-scheme: dark;
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, "PingFang HK", sans-serif; }
+  main { max-width: 520px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top)) 16px 130px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
   .view { display: none; } .view.on { display: block; }
-  input, select, textarea { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; }
-  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; font-weight: 600; }
-  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .seg button { padding: 10px 4px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; }
-  .seg button.on { background: var(--brand); color: #fff; border-color: var(--brand); }
-  .cats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-  .cats button { padding: 8px 2px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-  .cats button span { font-size: 20px; }
-  .cats button.on { border-color: var(--brand); background: var(--brand-soft); font-weight: 600; }
-  .amount-input { font-size: 34px; font-weight: 700; text-align: center; padding: 14px; }
-  .btn { display: block; width: 100%; padding: 14px; border-radius: 14px; border: 0; background: var(--brand); color: #fff; font: inherit; font-weight: 700; margin-top: 16px; }
-  @media (prefers-color-scheme: dark) { .btn { color: #04201c; } }
-  .btn.ghost { background: var(--bg); color: var(--ink); border: 1px solid var(--line); font-weight: 600; }
-  .btn.danger { background: none; color: var(--danger); border: 1px solid var(--danger); }
-  .receipt-box { border: 2px dashed var(--line); border-radius: 14px; padding: 14px; text-align: center; color: var(--muted); font-size: 14px; }
-  .receipt-box img { max-width: 100%; max-height: 260px; border-radius: 10px; display: block; margin: 0 auto 10px; }
-  [hidden] { display: none !important; }
-  .receipt-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-  .receipt-actions button, .receipt-actions label { margin: 0; padding: 9px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer; }
-  .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: none; z-index: 10; }
-  .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 94vh; overflow-y: auto; background: var(--card); border-radius: 22px 22px 0 0;
-    padding: 10px 18px calc(24px + env(safe-area-inset-bottom)); transform: translateY(100%); transition: transform .25s ease; z-index: 11; max-width: 560px; margin: 0 auto; }
-  .sheet.open { transform: none; }
-  .grab { width: 40px; height: 5px; background: var(--line); border-radius: 3px; margin: 0 auto 10px; }
-  .sheet-head { display: flex; justify-content: space-between; align-items: center; }
-  .sheet-head button { background: none; border: 0; color: var(--brand); font: inherit; font-weight: 600; }
-  .toast { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 50%; transform: translate(-50%, -150%); background: var(--ink); color: var(--bg);
-    padding: 10px 16px; border-radius: 12px; font-size: 14px; transition: transform .25s; z-index: 20; max-width: 90vw; }
-  .toast.show { transform: translate(-50%, 0); }
-  .search { display: flex; gap: 8px; margin-bottom: 10px; }
-  .search select { width: auto; }
-  code.url { display: block; word-break: break-all; background: var(--bg); padding: 10px; border-radius: 10px; font-size: 12px; border: 1px solid var(--line); }
-  ol.steps { padding-left: 20px; } ol.steps li { margin: 6px 0; font-size: 14px; }
+  h1 { font-size: 26px; margin: 6px 0 16px; letter-spacing: -.01em; }
+  h2 { font-size: 17px; margin: 24px 2px 10px; font-weight: 700; }
+  .card { background: var(--card); border-radius: var(--radius); padding: 16px; }
   .muted { color: var(--muted); font-size: 13px; }
-  .viewer { position: fixed; inset: 0; background: rgba(0,0,0,.92); display: none; place-items: center; z-index: 30; }
+  [hidden] { display: none !important; }
+
+  /* header */
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 800; }
+  .logo { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--amber); display: grid; place-items: center; font-size: 20px; }
+  .streak { background: var(--card); border: 1px solid var(--line); border-radius: 99px; padding: 5px 12px; font-weight: 700; font-size: 15px; }
+
+  /* week strip */
+  .week { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; padding: 12px 6px; }
+  .week button { background: none; border: 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .week .dow { font-size: 12px; color: var(--muted); }
+  .week .num { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; font-weight: 600; }
+  .week .sel .num { background: var(--amber); color: var(--amber-ink); font-weight: 800; }
+  .week .sel .dow { color: var(--ink); font-weight: 700; }
+  .week .dot { width: 5px; height: 5px; border-radius: 50%; background: transparent; }
+  .week .has .dot { background: var(--amber); }
+  .week .future { opacity: .35; }
+
+  /* main summary */
+  .summary { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; color: var(--teal); background: rgba(95,174,159,.15); padding: 3px 9px; border-radius: 8px; }
+  .big { font-size: 46px; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .big.over { color: var(--red); }
+  .sub { font-size: 14px; color: var(--muted); margin-top: 2px; }
+  .sub b { color: var(--amber); }
+  .ring { position: relative; width: 112px; height: 112px; flex: none; }
+  .ring svg { transform: rotate(-90deg); }
+  .ring .mid { position: absolute; inset: 0; display: grid; place-items: center; font-size: 28px; }
+  .chips { display: flex; gap: 8px; margin-top: 14px; }
+  .chip { flex: 1; background: var(--card2); border-radius: 99px; padding: 8px 12px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip b { color: var(--ink); font-size: 14px; margin-left: 4px; }
+
+  /* method rings */
+  .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+  .trio .card { text-align: center; padding: 14px 8px; }
+  .mini { position: relative; width: 52px; height: 52px; margin: 0 auto 6px; }
+  .mini svg { transform: rotate(-90deg); }
+  .mini span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 20px; }
+  .trio .lbl { font-size: 13px; color: var(--muted); }
+  .trio .amt { font-weight: 700; font-size: 15px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+  /* action buttons */
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .act { border: 0; border-radius: 14px; padding: 16px 8px; font-weight: 800; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .act.amber { background: var(--amber); color: var(--amber-ink); }
+  .act.teal { background: var(--teal); color: var(--teal-ink); }
+
+  /* crimes list */
+  .crime { background: var(--card); border-radius: var(--radius); margin-bottom: 10px; overflow: hidden; cursor: pointer; }
+  .crime .roastline { background: var(--amber-soft); color: var(--amber); font-weight: 700; padding: 11px 14px; display: flex; gap: 10px; align-items: flex-start; font-size: 15px; }
+  .crime .roastline .em { font-size: 20px; line-height: 1.1; }
+  .crime .row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+  .crime .ico { width: 40px; height: 40px; border-radius: 12px; background: var(--card2); display: grid; place-items: center; font-size: 20px; flex: none; overflow: hidden; }
+  .crime .ico img { width: 100%; height: 100%; object-fit: cover; }
+  .crime .mid { flex: 1; min-width: 0; }
+  .crime .name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .crime .meta { color: var(--muted); font-size: 13px; display: flex; gap: 6px; align-items: center; }
+  .crime .val { font-weight: 800; font-size: 17px; font-variant-numeric: tabular-nums; }
+  .pill { font-size: 11px; padding: 1px 7px; border-radius: 99px; font-weight: 700; }
+  .pill.applepay { background: var(--ink); color: var(--bg); } .pill.card { background: #3b5ba5; color: #fff; } .pill.cash { background: var(--teal); color: var(--teal-ink); }
+  .empty { text-align: center; color: var(--muted); padding: 28px 10px; background: var(--card); border-radius: var(--radius); }
+  .day { color: var(--muted); font-size: 13px; font-weight: 700; margin: 18px 4px 8px; }
+
+  /* stats */
+  .bar-row { display: grid; grid-template-columns: 96px 1fr 78px; align-items: center; gap: 10px; padding: 8px 0; font-size: 14px; }
+  .bar { height: 10px; background: var(--card2); border-radius: 6px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--amber); border-radius: 6px; }
+  .bar-row .amt { text-align: right; font-variant-numeric: tabular-nums; }
+  .month-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .month-nav button { background: var(--card); border: 0; border-radius: 12px; width: 40px; height: 36px; font-size: 20px; }
+  .month-total { font-size: 40px; font-weight: 800; letter-spacing: -.02em; }
+  .days { display: flex; align-items: flex-end; gap: 3px; height: 110px; margin-top: 14px; }
+  .days i { flex: 1; background: var(--card2); border-radius: 3px 3px 0 0; min-height: 2px; }
+  .days i.hi { background: var(--amber); }
+
+  /* forms */
+  input, select, textarea { width: 100%; font: inherit; color: var(--ink); background: var(--card2); border: 1px solid transparent; border-radius: 12px; padding: 12px; outline: none; }
+  input:focus, textarea:focus, select:focus { border-color: var(--amber); }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; font-weight: 700; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .seg, .lvl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .seg button, .lvl button { padding: 11px 4px; border-radius: 12px; border: 0; background: var(--card2); font-size: 14px; font-weight: 600; }
+  .seg button.on, .lvl button.on { background: var(--amber); color: var(--amber-ink); font-weight: 800; }
+  .cats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .cats button { padding: 9px 2px; border-radius: 12px; border: 1px solid transparent; background: var(--card2); font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .cats button span { font-size: 20px; }
+  .cats button.on { border-color: var(--amber); background: var(--amber-soft); color: var(--amber); font-weight: 700; }
+  .amount-wrap { background: var(--card2); border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 12px; }
+  .amount-wrap .cur { font-size: 26px; color: var(--muted); font-weight: 700; }
+  .amount-input { font-size: 40px; font-weight: 800; text-align: center; background: none; padding: 8px 0; width: 70%; }
+  .btn { display: block; width: 100%; padding: 15px; border-radius: 14px; border: 0; background: var(--amber); color: var(--amber-ink); font-weight: 800; margin-top: 18px; text-align: center; }
+  .btn.ghost { background: var(--card2); color: var(--ink); font-weight: 700; margin-top: 10px; }
+  .btn.danger { background: none; color: var(--red); border: 1px solid var(--red); margin-top: 10px; }
+  .receipt-box { background: var(--card2); border-radius: 16px; padding: 14px; text-align: center; color: var(--muted); font-size: 14px; }
+  .receipt-box img { max-width: 100%; max-height: 240px; border-radius: 10px; display: block; margin: 0 auto 10px; cursor: zoom-in; }
+  .receipt-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+  .receipt-actions label, .receipt-actions button { margin: 0; padding: 9px 14px; border-radius: 10px; background: var(--card); color: var(--ink); font-size: 14px; font-weight: 700; border: 0; cursor: pointer; }
+  .scan-status { font-size: 13px; color: var(--amber); margin-top: 8px; min-height: 18px; }
+  code.url { display: block; word-break: break-all; background: var(--card2); padding: 10px; border-radius: 10px; font-size: 12px; color: var(--amber); }
+  ol.steps { padding-left: 20px; margin: 8px 0 12px; } ol.steps li { margin: 6px 0; font-size: 14px; }
+  .search { display: flex; gap: 8px; margin-bottom: 6px; } .search select { width: auto; }
+
+  /* sheet */
+  .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; z-index: 10; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 94vh; overflow-y: auto; background: var(--card); border-radius: 24px 24px 0 0;
+    padding: 10px 18px calc(24px + env(safe-area-inset-bottom)); transform: translateY(105%); transition: transform .28s ease; z-index: 11; max-width: 520px; margin: 0 auto; }
+  .sheet.open { transform: none; }
+  .grab { width: 40px; height: 5px; background: var(--line); border-radius: 3px; margin: 0 auto 12px; }
+  .sheet-head { display: flex; justify-content: space-between; align-items: center; }
+  .sheet-head button { background: var(--card2); border: 0; border-radius: 50%; width: 34px; height: 34px; font-size: 16px; }
+  .sheet-head b { font-size: 17px; }
+
+  /* bottom nav: floating pill + round add */
+  .navwrap { position: fixed; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: center; gap: 12px; z-index: 5; pointer-events: none; padding: 0 16px; }
+  nav.tabs { pointer-events: auto; background: rgba(46,41,36,.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-radius: 99px; padding: 6px; display: flex; gap: 2px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+  nav.tabs button { background: none; border: 0; border-radius: 99px; color: var(--muted); font-size: 11px; font-weight: 700; padding: 6px 14px; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  nav.tabs button span { font-size: 20px; filter: grayscale(1) brightness(1.6); }
+  nav.tabs button.on { background: rgba(255,255,255,.1); color: var(--amber); }
+  nav.tabs button.on span { filter: none; }
+  .fab { pointer-events: auto; width: 60px; height: 60px; border-radius: 50%; border: 0; background: var(--amber); color: var(--amber-ink); font-size: 34px; font-weight: 400; line-height: 1; box-shadow: 0 8px 24px rgba(246,167,42,.35); }
+
+  /* roast modal */
+  .roast-bg { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: grid; place-items: center; z-index: 30; opacity: 0; pointer-events: none; transition: opacity .2s; padding: 24px; }
+  .roast-bg.show { opacity: 1; pointer-events: auto; }
+  .roast { background: var(--card); border: 1.5px solid var(--amber); border-radius: 22px; padding: 26px 22px; text-align: center; max-width: 330px; width: 100%; transform: scale(.85); transition: transform .3s cubic-bezier(.2,1.4,.4,1); }
+  .roast-bg.show .roast { transform: none; }
+  .roast .em { font-size: 52px; line-height: 1; }
+  .roast p { color: var(--amber); font-weight: 800; font-size: 18px; line-height: 1.45; margin: 14px 0 0; white-space: pre-line; }
+  .roast small { display: block; color: var(--muted); margin-top: 12px; font-size: 12px; }
+
+  .toast { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 50%; transform: translate(-50%, -160%); background: var(--ink); color: var(--bg); font-weight: 700;
+    padding: 10px 16px; border-radius: 12px; font-size: 14px; transition: transform .25s; z-index: 40; max-width: 90vw; }
+  .toast.show { transform: translate(-50%, 0); }
+  .viewer { position: fixed; inset: 0; background: rgba(0,0,0,.94); display: none; place-items: center; z-index: 50; }
   .viewer img { max-width: 96vw; max-height: 90vh; }
-  .scan-status { font-size: 13px; color: var(--brand); margin-top: 8px; min-height: 18px; }
-  /* 慳姐 roast bubble */
-  .roast { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 12px; right: 12px; max-width: 520px; margin: 0 auto;
-    display: flex; gap: 12px; align-items: flex-start; background: var(--ink); color: var(--bg); padding: 14px 16px; border-radius: 18px;
-    box-shadow: 0 10px 30px rgba(0,0,0,.25); transform: translateY(-160%); transition: transform .35s cubic-bezier(.2,1.3,.4,1); z-index: 25; cursor: pointer; }
-  .roast.show { transform: none; }
-  .roast .ava, .say .ava { font-size: 26px; width: 44px; height: 44px; border-radius: 50%; background: #fde68a; display: grid; place-items: center; flex: none; }
-  .roast b { font-size: 13px; opacity: .7; } .roast p { margin: 2px 0 0; font-size: 15px; line-height: 1.45; }
-  .say { display: flex; gap: 12px; align-items: flex-start; margin-top: 14px; }
-  .say .bubble { background: var(--card); border: 1px solid var(--line); border-radius: 4px 18px 18px 18px; padding: 10px 14px; font-size: 15px; line-height: 1.45; }
-  .say .bubble b { display: block; font-size: 12px; color: var(--muted); }
-  .lvl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .lvl button { padding: 10px 4px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; }
-  .lvl button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 700; }
 </style>
 </head>
 <body>
 <main>
   <!-- HOME -->
   <section class="view on" id="v-home">
-    <h1>慳姐記數 💅</h1>
-    <div class="card hero">
-      <div class="month-nav">
-        <button id="prevM" aria-label="上個月">‹</button>
-        <span class="label" id="monthLabel"></span>
-        <button id="nextM" aria-label="下個月">›</button>
+    <div class="top">
+      <div class="brand"><div class="logo">💅</div>慳姐記數</div>
+      <div class="streak" id="streak">🔥 0</div>
+    </div>
+
+    <div class="card week" id="week"></div>
+
+    <div class="card" style="margin-top:12px">
+      <div class="summary">
+        <div>
+          <span class="tag" id="dayTag">今日</span>
+          <div class="big" id="bigNum">£0</div>
+          <div class="sub" id="bigLabel">今日仲可以使</div>
+          <div class="sub" id="bigSub"></div>
+        </div>
+        <div class="ring">
+          <svg width="112" height="112" viewBox="0 0 112 112"><circle cx="56" cy="56" r="47" fill="none" stroke="#2e2924" stroke-width="11"/>
+            <circle id="ringArc" cx="56" cy="56" r="47" fill="none" stroke="#f6a72a" stroke-width="11" stroke-linecap="round" stroke-dasharray="295.3" stroke-dashoffset="295.3" style="transition:stroke-dashoffset .6s"/></svg>
+          <div class="mid">💸</div>
+        </div>
       </div>
-      <div class="label">今個月使咗</div>
-      <div class="big" id="monthTotal">£0.00</div>
-      <div class="split">
-        <div> Pay<b id="sumApplepay">0</b></div>
-        <div>💳 碌卡<b id="sumCard">0</b></div>
-        <div>💵 現金<b id="sumCash">0</b></div>
+      <div class="chips">
+        <div class="chip">今個月<b id="chipMonth">£0</b></div>
+        <div class="chip" id="chipBudgetWrap">Budget<b id="chipBudget">未設</b></div>
       </div>
     </div>
-    <div class="say"><div class="ava">💅</div><div class="bubble"><b>慳姐話</b><span id="homeRoast"></span></div></div>
+
+    <div class="trio" id="trio"></div>
+
+    <div class="actions">
+      <button class="act amber" id="actScan">📷 影收據</button>
+      <button class="act teal" id="actCash">💵 記現金</button>
+    </div>
+
+    <h2 id="crimesTitle">今日案底</h2>
+    <div id="crimes"></div>
+  </section>
+
+  <!-- STATS -->
+  <section class="view" id="v-stats">
+    <h1>統計</h1>
+    <div class="month-nav">
+      <button id="prevM" aria-label="上個月">‹</button>
+      <b id="monthLabel"></b>
+      <button id="nextM" aria-label="下個月">›</button>
+    </div>
+    <div class="card">
+      <div class="muted">呢個月總共使咗</div>
+      <div class="month-total" id="monthTotal">£0</div>
+      <div class="days" id="dayBars"></div>
+    </div>
     <h2>錢去咗邊</h2>
     <div class="card" id="catBars"></div>
-    <h2>最近</h2>
-    <div class="card" id="recent"></div>
+    <h2>慳姐評語</h2>
+    <div class="crime"><div class="roastline"><span class="em">💅</span><span id="monthRoast"></span></div></div>
   </section>
 
   <!-- HISTORY -->
@@ -150,34 +236,34 @@
         <option value="card">碌卡</option><option value="cash">現金</option>
       </select>
     </div>
-    <div class="card" id="historyList"></div>
+    <div id="historyList"></div>
   </section>
 
   <!-- SETTINGS -->
   <section class="view" id="v-settings">
     <h1>設定</h1>
     <div class="card">
-      <label>慳姐毒舌程度</label>
+      <label style="margin-top:0">慳姐毒舌程度</label>
       <div class="lvl" id="lvl">
         <button data-l="1">😇 溫柔</button><button data-l="2">💅 毒舌</button><button data-l="3">🔥 地獄</button>
       </div>
+      <label for="budget">每月 Budget</label>
+      <input id="budget" type="number" inputmode="decimal" placeholder="例如 800（唔填都得，不過慳姐會更難頂）">
       <label for="currency">貨幣</label>
       <select id="currency">
         <option value="GBP">£ GBP</option><option value="HKD">HK$ HKD</option><option value="USD">$ USD</option>
         <option value="EUR">€ EUR</option><option value="CNY">¥ CNY</option><option value="JPY">¥ JPY</option>
       </select>
-      <label for="budget">每月 Budget（唔填都得，不過慳姐會更難頂）</label>
-      <input id="budget" type="number" inputmode="decimal" placeholder="例如 800">
     </div>
 
     <h2>自動記低 Apple Pay</h2>
     <div class="card">
-      <p class="muted" style="margin-top:0">每次你拍卡，iPhone 嘅「捷徑」會自動打開呢條 link，慳姐就即刻知你使咗幾多。走唔甩㗎喇。</p>
+      <div class="muted">每次你拍卡，iPhone 嘅「捷徑」會自動打開呢條 link，慳姐即刻知你使咗幾多。走唔甩㗎喇。</div>
       <ol class="steps">
-        <li>開 <b>捷徑 (Shortcuts)</b> app → <b>自動化 (Automation)</b> → <b>+</b> → <b>交易 (Transaction)</b>。</li>
-        <li>揀你張卡，剔 <b>已拍卡 (Is Tapped)</b>，揀 <b>立即執行 (Run Immediately)</b>，再撳 <b>下一步</b> → <b>新增空白自動化</b>。</li>
-        <li>加個動作 <b>打開 URL (Open URLs)</b>，貼底下條 link。</li>
-        <li>撳住 <code>AMOUNT</code>、<code>MERCHANT</code>、<code>CARD</code>，逐個換做 <b>捷徑輸入</b> 入面嘅 金額、商戶、卡或票證。</li>
+        <li>開 <b>捷徑 (Shortcuts)</b> → <b>自動化 (Automation)</b> → <b>+</b> → <b>交易 (Transaction)</b>。</li>
+        <li>揀你張卡，剔 <b>已拍卡 (Is Tapped)</b>，揀 <b>立即執行 (Run Immediately)</b> → <b>下一步</b> → <b>新增空白自動化</b>。</li>
+        <li>加動作 <b>打開 URL (Open URLs)</b>，貼底下條 link。</li>
+        <li>撳住 <code>AMOUNT</code>、<code>MERCHANT</code>、<code>CARD</code>，逐個換做 <b>捷徑輸入</b> 嘅 金額、商戶、卡或票證。</li>
         <li>用 <b>Safari</b> 開呢個 app（加書籤，唔好加去主畫面），記錄先會入到同一個位。</li>
       </ol>
       <code class="url" id="shortcutUrl"></code>
@@ -187,36 +273,39 @@
 
     <h2>你嘅數據</h2>
     <div class="card">
-      <p class="muted" style="margin-top:0">所有嘢只係存喺呢部機，冇上雲。間唔中 backup 吓，唔好話慳姐冇提你。</p>
+      <div class="muted">所有嘢只係存喺呢部機，冇上雲。間唔中 backup 吓，唔好話慳姐冇提你。</div>
       <button class="btn ghost" id="exportCsv">Export CSV（Excel / Sheets 用）</button>
       <button class="btn ghost" id="exportJson">下載完整備份（連收據相）</button>
-      <label class="btn ghost" style="text-align:center;color:var(--ink);margin-top:16px;font-size:16px">還原備份<input type="file" id="importJson" accept="application/json" hidden></label>
+      <label class="btn ghost" style="color:var(--ink);font-size:16px">還原備份<input type="file" id="importJson" accept="application/json" hidden></label>
     </div>
   </section>
 </main>
 
-<nav class="tabs">
-  <button data-view="home" class="on"><span>🏠</span>主頁</button>
-  <button class="add" id="addBtn" aria-label="記一筆">+</button>
-  <button data-view="history"><span>📜</span>記錄</button>
-  <button data-view="settings"><span>⚙️</span>設定</button>
-</nav>
+<div class="navwrap">
+  <nav class="tabs">
+    <button data-view="home" class="on"><span>🏠</span>主頁</button>
+    <button data-view="stats"><span>📈</span>統計</button>
+    <button data-view="history"><span>📜</span>記錄</button>
+    <button data-view="settings"><span>⚙️</span>設定</button>
+  </nav>
+  <button class="fab" id="addBtn" aria-label="記一筆">+</button>
+</div>
 
 <!-- ADD / EDIT SHEET -->
 <div class="sheet-bg" id="sheetBg"></div>
 <div class="sheet" id="sheet">
   <div class="grab"></div>
   <div class="sheet-head">
-    <button id="cancelTx">取消</button>
+    <button id="cancelTx" aria-label="取消">✕</button>
     <b id="sheetTitle">記一筆</b>
-    <button id="saveTxTop">儲存</button>
+    <button id="deleteTop" aria-label="刪除" hidden>🗑</button><span id="headSpacer" style="width:34px"></span>
   </div>
 
   <label>收據</label>
-  <div class="receipt-box" id="receiptBox">
+  <div class="receipt-box">
     <img id="receiptPreview" hidden alt="收據">
     <div id="receiptHint">影張收據，慳姐幫你睇總數、舖頭同日期。</div>
-    <div class="receipt-actions" style="margin-top:10px">
+    <div class="receipt-actions">
       <label>📷 影相<input type="file" accept="image/*" capture="environment" id="receiptCam" hidden></label>
       <label>🖼️ 相簿<input type="file" accept="image/*" id="receiptPick" hidden></label>
       <button type="button" id="receiptRemove" hidden>刪除相</button>
@@ -225,7 +314,7 @@
   </div>
 
   <label for="fAmount">銀碼</label>
-  <input id="fAmount" class="amount-input" type="text" inputmode="decimal" placeholder="0.00">
+  <div class="amount-wrap"><span class="cur" id="curSym">£</span><input id="fAmount" class="amount-input" type="text" inputmode="decimal" placeholder="0.00"></div>
 
   <label>點俾錢</label>
   <div class="seg" id="fMethodSeg">
@@ -248,13 +337,13 @@
   <label for="fNote">備註</label>
   <textarea id="fNote" rows="2" placeholder="有咩想解釋俾慳姐聽？"></textarea>
 
-  <button class="btn" id="saveTx">儲存</button>
+  <button class="btn" id="saveTx">搞掂</button>
   <button class="btn danger" id="deleteTx" hidden>刪除</button>
 </div>
 
+<div class="roast-bg" id="roastBg"><div class="roast"><div class="em" id="roastEm">💅</div><p id="roastText"></p><small>撳一下收埋</small></div></div>
 <div class="viewer" id="viewer"><img id="viewerImg" alt="收據"></div>
 <div class="toast" id="toast"></div>
-<div class="roast" id="roast"><div class="ava">💅</div><div><b>慳姐</b><p id="roastText"></p></div></div>
 
 <script>
 /* ---------- Storage (IndexedDB, keeps receipt photos as Blobs) ---------- */
@@ -280,11 +369,36 @@ const DB = (() => {
   };
 })();
 
-/* ---------- Settings ---------- */
+/* ---------- Settings & helpers ---------- */
 const settings = Object.assign({ currency: 'GBP', budget: '', roast: 2 }, JSON.parse(localStorage.getItem('pl-settings') || '{}'));
 const saveSettings = () => localStorage.setItem('pl-settings', JSON.stringify(settings));
-const fmt = n => new Intl.NumberFormat('en-GB', { style: 'currency', currency: settings.currency }).format(n || 0);
+const fmt = (n, dp = 2) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: settings.currency, minimumFractionDigits: dp, maximumFractionDigits: dp }).format(n || 0);
+const curSym = () => fmt(0, 0).replace(/[\d.,\s]/g, '');
 const LOCALE = 'zh-HK';
+const $ = s => document.querySelector(s);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const pad = n => String(n).padStart(2, '0');
+const localDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const localTime = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const sameDay = (a, b) => a.toDateString() === b.toDateString();
+const parseAmount = v => {
+  let s = String(v ?? '').replace(/[^\d.,-]/g, '');
+  if (/,\d{1,2}$/.test(s) && !/\.\d/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); // 12,50 → 12.50
+  else s = s.replace(/,/g, '');
+  const n = Math.abs(parseFloat(s));
+  return isFinite(n) ? Math.round(n * 100) / 100 : NaN;
+};
+const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); };
+const METHOD_LABEL = { applepay: 'Apple Pay', card: '碌卡', cash: '現金' };
+const DOW = ['日', '一', '二', '三', '四', '五', '六'];
+
+async function compressImage(file, max = 1400) {
+  const img = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k;
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
+}
 
 /* ---------- Categories & auto-categorise ---------- */
 const CATS = [
@@ -346,143 +460,200 @@ const ROAST = {
     ['揀「其他」嘅人，通常心入面知自己做錯嘢。', '{amt}，連類別都唔敢揀，我明白嘅。'],
   ],
 };
+const EMOJI = [['😌', '🙂', '🥰'], ['🙄', '😏', '🫠', '😒'], ['💀', '😤', '🤡', '🫥']];
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
+const level = () => Math.min(3, Math.max(1, +settings.roast || 2)) - 1;
+const monthOf = (list, d) => list.filter(t => { const x = new Date(t.date); return x.getFullYear() === d.getFullYear() && x.getMonth() === d.getMonth(); });
+const sum = arr => arr.reduce((s, t) => s + t.amount, 0);
 
 function roastFor(tx, all) {
-  const lvl = Math.min(3, Math.max(1, +settings.roast || 2)) - 1;
-  const d = new Date(tx.date), sameDay = t => new Date(t.date).toDateString() === d.toDateString();
+  const lvl = level();
+  const d = new Date(tx.date);
   const v = { amt: fmt(tx.amount), m: tx.merchant || '佢', time: `${d.getHours()}:${pad(d.getMinutes())}` };
   const situations = [];
   if (settings.budget) {
-    const monthSum = all.filter(t => { const x = new Date(t.date); return x.getFullYear() === d.getFullYear() && x.getMonth() === d.getMonth(); }).reduce((s, t) => s + t.amount, 0);
-    const b = +settings.budget;
-    if (monthSum > b) { v.over = fmt(monthSum - b); return pick([['今個月 Budget 超咗 {over}，唔緊要，下個月再努力 🌱'], ['恭喜，今個月爆 Budget {over}。掌聲 👏', 'Budget 係用嚟參考，唔係用嚟遵守，係咪？（超咗 {over}）'], ['Budget 爆咗 {over}。你個 Budget 唔係上限，係起步點。', '超支 {over}。我已經冇嘢想講，你自己同張卡傾。']][lvl].map(s => fill(s, v))); }
-    if (monthSum > b * 0.8) { v.left = fmt(b - monthSum); situations.push([`Budget 仲剩 {left}，慢慢使啦～`, `Budget 剩返 {left}，小心啲，我睇住你 👀`, `Budget 剩 {left}。照你咁嘅速度，聽日就冇。`][lvl]); }
+    const monthSum = sum(monthOf(all, d)), b = +settings.budget;
+    if (monthSum > b) { v.over = fmt(monthSum - b); return fill(pick([['今個月 Budget 超咗 {over}，唔緊要，下個月再努力 🌱'], ['恭喜，今個月爆 Budget {over}。掌聲 👏', 'Budget 係用嚟參考，唔係用嚟遵守，係咪？（超咗 {over}）'], ['Budget 爆咗 {over}。你個 Budget 唔係上限，係起步點。', '超支 {over}。我已經冇嘢想講，你自己同張卡傾。']][lvl]), v); }
+    if (monthSum > b * 0.8) { v.left = fmt(b - monthSum); situations.push(['Budget 仲剩 {left}，慢慢使啦～', 'Budget 剩返 {left}，小心啲，我睇住你 👀', 'Budget 剩 {left}。照你咁嘅速度，聽日就冇。'][lvl]); }
   }
   const coffee = /starbucks|costa|pret|coffee|cafe|caffe|咖啡/i;
-  if (coffee.test(tx.merchant)) { v.n = all.filter(t => sameDay(t) && coffee.test(t.merchant)).length; if (v.n >= 2) situations.push([`今日第 {n} 杯咖啡，記得都要飲水呀 💧`, `今日第 {n} 杯咖啡。你啲血係咪已經變咗 latte？`, `第 {n} 杯。你唔係需要咖啡因，你需要瞓覺同自律。`][lvl]); }
-  if (d.getHours() >= 23 || d.getHours() < 5) situations.push([`咁夜仲使錢？早啲瞓啦 🌙`, `{time} 仲碌卡？瞓覺係唔使錢㗎。`, `{time}。夜晚嘅你同錢包都冇自控能力。`][lvl]);
-  if (tx.amount >= 100) situations.push([`{amt}，大手筆喎！希望值得 ✨`, `{amt}！等我坐低先。`, `{amt}。我要去飲杯水冷靜吓。`][lvl]);
-  if (tx.amount < 2) situations.push([`{amt} 都記，好認真，讚 👍`, `{amt} 都記？好，我欣賞你嘅執著。`, `{amt} 你就記得好清楚，大數就扮睇唔到。`][lvl]);
-  if (tx.method === 'cash' && Math.random() < 0.3) situations.push([`用現金都記低，好自律 💵`, `用現金？好復古喎，記得攞埋收據。`, `用現金以為冇咁痛？錢都係錢嚟㗎。`][lvl]);
+  if (coffee.test(tx.merchant)) { v.n = all.filter(t => sameDay(new Date(t.date), d) && coffee.test(t.merchant)).length; if (v.n >= 2) situations.push(['今日第 {n} 杯咖啡，記得都要飲水呀 💧', '今日第 {n} 杯咖啡。你啲血係咪已經變咗 latte？', '第 {n} 杯。你唔係需要咖啡因，你需要瞓覺同自律。'][lvl]); }
+  if (d.getHours() >= 23 || d.getHours() < 5) situations.push(['咁夜仲使錢？早啲瞓啦 🌙', '{time} 仲碌卡？瞓覺係唔使錢㗎。', '{time}。夜晚嘅你同錢包都冇自控能力。'][lvl]);
+  if (tx.amount >= 100) situations.push(['{amt}，大手筆喎！希望值得 ✨', '{amt}！等我坐低先。', '{amt}。我要去飲杯水冷靜吓。'][lvl]);
+  if (tx.amount < 2) situations.push(['{amt} 都記，好認真，讚 👍', '{amt} 都記？好，我欣賞你嘅執著。', '{amt} 你就記得好清楚，大數就扮睇唔到。'][lvl]);
+  if (tx.method === 'cash' && Math.random() < 0.3) situations.push(['用現金都記低，好自律 💵', '用現金？好復古喎，記得攞埋收據。', '用現金以為冇咁痛？錢都係錢嚟㗎。'][lvl]);
   const line = situations.length && Math.random() < 0.7 ? pick(situations) : pick((ROAST[tx.category] || ROAST.other)[lvl]);
   return fill(line, v);
 }
 
 let roastTimer;
-function showRoast(text) {
-  $('#roastText').textContent = text; $('#roast').classList.add('show');
-  clearTimeout(roastTimer); roastTimer = setTimeout(() => $('#roast').classList.remove('show'), 6500);
+function showRoast(text, em) {
+  $('#roastEm').textContent = em || pick(EMOJI[level()]);
+  $('#roastText').textContent = text; $('#roastBg').classList.add('show');
+  clearTimeout(roastTimer); roastTimer = setTimeout(hideRoast, 7000);
 }
+const hideRoast = () => $('#roastBg').classList.remove('show');
+$('#roastBg').onclick = hideRoast;
 
-/* ---------- Helpers ---------- */
-const $ = s => document.querySelector(s);
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const parseAmount = v => {
-  let s = String(v ?? '').replace(/[^\d.,-]/g, '');
-  if (/,\d{1,2}$/.test(s) && !/\.\d/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); // 12,50 → 12.50
-  else s = s.replace(/,/g, '');
-  const n = Math.abs(parseFloat(s));
-  return isFinite(n) ? Math.round(n * 100) / 100 : NaN;
-};
-const pad = n => String(n).padStart(2, '0');
-const localDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const localTime = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); };
-const METHOD_LABEL = { applepay: 'Apple Pay', card: '碌卡', cash: '現金' };
-
-async function compressImage(file, max = 1400) {
-  const img = await createImageBitmap(file);
-  const k = Math.min(1, max / Math.max(img.width, img.height));
-  const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k;
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
-}
-
-/* ---------- State & rendering ---------- */
+/* ---------- State ---------- */
 let txs = [];
+let selDay = new Date();
 let viewMonth = new Date(); viewMonth.setDate(1);
+const thumbs = new Map();
+const thumb = tx => { if (!tx.receipt) return null; if (!thumbs.has(tx.id)) thumbs.set(tx.id, URL.createObjectURL(tx.receipt)); return thumbs.get(tx.id); };
 
 async function load() { txs = (await DB.all()).sort((a, b) => b.date.localeCompare(a.date)); render(); }
 
-function txRow(tx) {
+/* ---------- Rendering ---------- */
+function crimeCard(tx) {
   const c = CAT[tx.category] || CAT.other;
   const d = new Date(tx.date);
-  const el = document.createElement('div'); el.className = 'tx';
-  el.innerHTML = `<div class="ico">${c.e}</div>
-    <div class="mid"><div class="name"></div>
-      <div class="sub"><span class="pill ${tx.method}">${METHOD_LABEL[tx.method]}</span><span>${localTime(d)}</span>${tx.receipt ? '<span class="clip">📎</span>' : ''}${tx.source === 'auto' ? '<span>· 自動</span>' : ''}</div></div>
-    <div class="val">−${fmt(tx.amount)}</div>`;
+  const el = document.createElement('div'); el.className = 'crime';
+  el.innerHTML = `${tx.roast ? `<div class="roastline"><span class="em"></span><span class="rt"></span></div>` : ''}
+    <div class="row"><div class="ico">${thumb(tx) ? `<img src="${thumb(tx)}" alt="">` : c.e}</div>
+      <div class="mid"><div class="name"></div>
+        <div class="meta"><span class="pill ${tx.method}">${METHOD_LABEL[tx.method]}</span><span>${localTime(d)}</span><span>· ${c.n}</span>${tx.source === 'auto' ? '<span>· 自動</span>' : ''}</div></div>
+      <div class="val">−${fmt(tx.amount)}</div></div>`;
+  if (tx.roast) { el.querySelector('.em').textContent = tx.roastEm || '💅'; el.querySelector('.rt').textContent = tx.roast; }
   el.querySelector('.name').textContent = tx.merchant || c.n;
   el.onclick = () => openSheet(tx);
   return el;
 }
 
-function renderList(container, list, emptyMsg) {
-  container.innerHTML = '';
-  if (!list.length) { container.innerHTML = `<div class="empty">${emptyMsg}</div>`; return; }
-  let lastDay = '';
-  for (const tx of list) {
-    const day = new Date(tx.date).toLocaleDateString(LOCALE, { month: 'long', day: 'numeric', weekday: 'short' });
-    if (day !== lastDay) { const h = document.createElement('div'); h.className = 'day'; h.textContent = day; container.append(h); lastDay = day; }
-    container.append(txRow(tx));
+function ringOffset(frac, r) { const C = 2 * Math.PI * r; return C * (1 - Math.max(0, Math.min(1, frac))); }
+
+function renderWeek() {
+  const today = new Date(); const start = new Date(selDay); start.setDate(selDay.getDate() - ((selDay.getDay() + 6) % 7)); // Monday
+  const w = $('#week'); w.innerHTML = '';
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    const has = txs.some(t => sameDay(new Date(t.date), d));
+    const future = d > today && !sameDay(d, today);
+    const b = document.createElement('button');
+    b.className = [sameDay(d, selDay) && 'sel', has && 'has', future && 'future'].filter(Boolean).join(' ');
+    b.innerHTML = `<span class="dow">${DOW[d.getDay()]}</span><span class="num">${d.getDate()}</span><span class="dot"></span>`;
+    b.onclick = () => { if (future) return; selDay = d; renderHome(); };
+    w.append(b);
   }
 }
 
-function homeLine(month, total, byCat) {
-  const lvl = Math.min(3, Math.max(1, +settings.roast || 2)) - 1;
+function streakCount() {
+  const days = new Set(txs.map(t => new Date(t.date).toDateString()));
+  const d = new Date(); if (!days.has(d.toDateString())) d.setDate(d.getDate() - 1);
+  let n = 0; while (days.has(d.toDateString())) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+
+function renderHome() {
+  renderWeek();
+  $('#streak').textContent = `🔥 ${streakCount()}`;
+  const today = new Date(), isToday = sameDay(selDay, today);
+  const dayTx = txs.filter(t => sameDay(new Date(t.date), selDay));
+  const daySpent = sum(dayTx);
+  const month = monthOf(txs, selDay), monthSpent = sum(month);
+  const dim = new Date(selDay.getFullYear(), selDay.getMonth() + 1, 0).getDate();
+  $('#dayTag').textContent = isToday ? '⚡ 今日' : `📅 ${selDay.getMonth() + 1}月${selDay.getDate()}日`;
+  $('#chipMonth').textContent = fmt(monthSpent, 0);
+
+  const big = $('#bigNum');
+  if (settings.budget) {
+    const b = +settings.budget;
+    const dayStart = new Date(selDay.getFullYear(), selDay.getMonth(), selDay.getDate());
+    const spentBefore = sum(month.filter(t => new Date(t.date) < dayStart));
+    const daysLeft = dim - selDay.getDate() + 1;
+    const dailyAllow = Math.max(0, (b - spentBefore) / daysLeft);
+    const left = dailyAllow - daySpent;
+    big.textContent = fmt(Math.abs(left), 0); big.classList.toggle('over', left < 0);
+    $('#bigLabel').textContent = left < 0 ? (isToday ? '今日超咗' : '嗰日超咗') : (isToday ? '今日仲可以使' : '嗰日仲可以使');
+    $('#bigSub').innerHTML = `<b>${fmt(daySpent, 0)}</b> / ${fmt(dailyAllow, 0)} 每日額度`;
+    $('#ringArc').style.strokeDashoffset = ringOffset(dailyAllow ? daySpent / dailyAllow : 1, 47);
+    $('#ringArc').style.stroke = left < 0 ? '#e5604f' : '#f6a72a';
+    $('#chipBudget').textContent = `${Math.round(monthSpent / b * 100)}%`;
+  } else {
+    const avg = monthSpent / (isToday ? today.getDate() : dim) || 0;
+    big.textContent = fmt(daySpent, 0); big.classList.remove('over');
+    $('#bigLabel').textContent = isToday ? '今日使咗' : '嗰日使咗';
+    $('#bigSub').innerHTML = `每日平均 <b>${fmt(avg, 0)}</b>`;
+    $('#ringArc').style.strokeDashoffset = ringOffset(avg ? daySpent / (avg * 2) : 0, 47);
+    $('#ringArc').style.stroke = '#f6a72a';
+    $('#chipBudget').textContent = '未設 ›';
+  }
+
+  // method rings (this month)
+  const M = [['applepay', '', 'Apple Pay', '#f5efe6'], ['card', '💳', '碌卡', '#6f8fe0'], ['cash', '💵', '現金', '#5fae9f']];
+  $('#trio').innerHTML = M.map(([k, e, n, col]) => {
+    const v = sum(month.filter(t => t.method === k)), frac = monthSpent ? v / monthSpent : 0;
+    return `<div class="card"><div class="mini"><svg width="52" height="52" viewBox="0 0 52 52"><circle cx="26" cy="26" r="21" fill="none" stroke="#2e2924" stroke-width="5"/>
+      <circle cx="26" cy="26" r="21" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(2 * Math.PI * 21).toFixed(1)}" stroke-dashoffset="${ringOffset(frac, 21).toFixed(1)}"/></svg>
+      <span>${e}</span></div><div class="lbl">${n}</div><div class="amt">${fmt(v, 0)}</div></div>`;
+  }).join('');
+
+  $('#crimesTitle').textContent = isToday ? '今日案底' : `${selDay.getMonth() + 1}月${selDay.getDate()}日案底`;
+  const box = $('#crimes'); box.innerHTML = '';
+  if (!dayTx.length) box.innerHTML = `<div class="empty">${isToday ? ['今日仲未使錢，好叻呀 🌱', '今日仲未使錢？你係咪病咗？', '一筆都冇？係唔記得記，定係真係冇出門口？'][level()] : '呢日冇記錄。'}</div>`;
+  else dayTx.forEach(t => box.append(crimeCard(t)));
+}
+
+function renderStats() {
+  $('#monthLabel').textContent = viewMonth.toLocaleDateString(LOCALE, { year: 'numeric', month: 'long' });
+  const month = monthOf(txs, viewMonth), total = sum(month);
+  $('#monthTotal').textContent = fmt(total);
+  const dim = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 0).getDate();
+  const perDay = Array.from({ length: dim }, (_, i) => sum(month.filter(t => new Date(t.date).getDate() === i + 1)));
+  const maxD = Math.max(...perDay, 1), avg = total / dim;
+  $('#dayBars').innerHTML = perDay.map((v, i) => `<i class="${v > avg * 1.5 ? 'hi' : ''}" style="height:${(v / maxD * 100).toFixed(1)}%" title="${i + 1}日 ${fmt(v)}"></i>`).join('');
+  const byCat = CATS.map(([k, e, n]) => ({ k, e, n, v: sum(month.filter(t => t.category === k)) })).filter(c => c.v > 0).sort((a, b) => b.v - a.v);
+  const max = byCat[0]?.v || 1;
+  $('#catBars').innerHTML = byCat.length ? byCat.map(c =>
+    `<div class="bar-row"><span>${c.e} ${c.n}</span><div class="bar"><i style="width:${(c.v / max * 100).toFixed(1)}%"></i></div><span class="amt">${fmt(c.v)}</span></div>`
+  ).join('') : '<div class="muted" style="text-align:center;padding:16px">呢個月冇記錄。</div>';
+  $('#monthRoast').textContent = monthLine(month, total, byCat);
+}
+
+function monthLine(month, total, byCat) {
+  const lvl = level();
   const now = new Date(), isThis = viewMonth.getFullYear() === now.getFullYear() && viewMonth.getMonth() === now.getMonth();
-  if (!month.length) return isThis ? ['今個月仲未使錢，好叻呀 🌱', '今個月仲未使錢？你係咪病咗？', '一筆都冇？你係唔記得記，定係真係冇出門口？'][lvl] : '呢個月冇記錄。';
+  if (!month.length) return isThis ? ['今個月仲未使錢，好叻呀 🌱', '今個月仲未使錢？你係咪病咗？', '一筆都冇？你係唔記得記，定係真係冇出門口？'][lvl] : '呢個月冇記錄，冇嘢好講。';
   const top = byCat[0];
   const v = { cat: top.n, amt: fmt(top.v), total: fmt(total) };
   if (settings.budget && isThis) {
     const b = +settings.budget, used = Math.round(total / b * 100);
     const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), passed = Math.round(now.getDate() / days * 100);
-    v.used = used; v.passed = passed;
+    Object.assign(v, { used, passed });
     if (used > 100) return fill(['今個月超咗少少 Budget，下個月一齊努力 💪', 'Budget 用咗 {used}%。數學唔係你強項，係咪？', '{used}%。Budget 喺你眼中只係一個建議。'][lvl], v);
     if (used > passed + 10) return fill(['呢個月過咗 {passed}%，Budget 用咗 {used}%，慢慢嚟～', '呢個月先過咗 {passed}%，你已經用咗 Budget 嘅 {used}%。好有效率。', '{passed}% 嘅時間，{used}% 嘅 Budget。月尾食空氣啦。'][lvl], v);
     return fill(['Budget 用咗 {used}%，控制得好好 👍', 'Budget 用咗 {used}%，暫時仲算乖。我睇住你 👀', '{used}%，今次算你好彩。唔好得意忘形。'][lvl], v);
   }
-  return fill(['今個月最多錢使喺{cat}（{amt}），都幾合理～', '今個月最大筆係{cat}，{amt}。我唔講嘢，你自己諗。', '{cat}食咗你 {amt}。成個月總共 {total}，你仲諗住儲錢？'][lvl], v);
-}
-
-function render() {
-  const y = viewMonth.getFullYear(), m = viewMonth.getMonth();
-  $('#monthLabel').textContent = viewMonth.toLocaleDateString(LOCALE, { year: 'numeric', month: 'long' });
-  const month = txs.filter(t => { const d = new Date(t.date); return d.getFullYear() === y && d.getMonth() === m; });
-  const sum = arr => arr.reduce((s, t) => s + t.amount, 0);
-  const total = sum(month);
-  $('#monthTotal').textContent = fmt(total) + (settings.budget ? ` / ${fmt(+settings.budget)}` : '');
-  for (const k of ['applepay', 'card', 'cash']) $('#sum' + k[0].toUpperCase() + k.slice(1)).textContent = fmt(sum(month.filter(t => t.method === k)));
-
-  const byCat = CATS.map(([k, e, n]) => ({ k, e, n, v: sum(month.filter(t => t.category === k)) })).filter(c => c.v > 0).sort((a, b) => b.v - a.v);
-  const max = byCat[0]?.v || 1;
-  $('#catBars').innerHTML = byCat.length ? byCat.map(c =>
-    `<div class="bar-row"><span>${c.e} ${c.n}</span><div class="bar"><i style="width:${(c.v / max * 100).toFixed(1)}%"></i></div><span class="amt">${fmt(c.v)}</span></div>`
-  ).join('') : '<div class="empty">今個月仲未使錢。</div>';
-  $('#homeRoast').textContent = homeLine(month, total, byCat);
-
-  renderList($('#recent'), month.slice(0, 8), '撳 <b>+</b> 記低第一筆，慳姐等緊你。');
-  renderHistory();
+  return fill(['最多錢使喺{cat}（{amt}），都幾合理～', '最大筆係{cat}，{amt}。我唔講嘢，你自己諗。', '{cat}食咗你 {amt}。成個月總共 {total}，你仲諗住儲錢？'][lvl], v);
 }
 
 function renderHistory() {
   const q = $('#q').value.trim().toLowerCase(), fm = $('#fMethod').value;
   const list = txs.filter(t => (!fm || t.method === fm) && (!q || (t.merchant + ' ' + (t.note || '') + ' ' + (CAT[t.category]?.n || '')).toLowerCase().includes(q)));
-  renderList($('#historyList'), list, '搵唔到喎。');
+  const box = $('#historyList'); box.innerHTML = '';
+  if (!list.length) { box.innerHTML = '<div class="empty">搵唔到喎。</div>'; return; }
+  let last = '';
+  for (const t of list) {
+    const day = new Date(t.date).toLocaleDateString(LOCALE, { month: 'long', day: 'numeric', weekday: 'short' });
+    if (day !== last) { const h = document.createElement('div'); h.className = 'day'; h.textContent = day; box.append(h); last = day; }
+    box.append(crimeCard(t));
+  }
 }
 
-/* ---------- Tabs ---------- */
-document.querySelectorAll('nav.tabs [data-view]').forEach(b => b.onclick = () => {
-  document.querySelectorAll('nav.tabs [data-view]').forEach(x => x.classList.toggle('on', x === b));
-  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + b.dataset.view));
+function render() { renderHome(); renderStats(); renderHistory(); }
+
+/* ---------- Navigation ---------- */
+const go = view => {
+  document.querySelectorAll('nav.tabs [data-view]').forEach(x => x.classList.toggle('on', x.dataset.view === view));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + view));
   scrollTo(0, 0);
-});
-$('#prevM').onclick = () => { viewMonth.setMonth(viewMonth.getMonth() - 1); render(); };
-$('#nextM').onclick = () => { viewMonth.setMonth(viewMonth.getMonth() + 1); render(); };
+};
+document.querySelectorAll('nav.tabs [data-view]').forEach(b => b.onclick = () => go(b.dataset.view));
+$('#prevM').onclick = () => { viewMonth.setMonth(viewMonth.getMonth() - 1); renderStats(); };
+$('#nextM').onclick = () => { viewMonth.setMonth(viewMonth.getMonth() + 1); renderStats(); };
 $('#q').oninput = renderHistory; $('#fMethod').onchange = renderHistory;
-$('#roast').onclick = () => $('#roast').classList.remove('show');
+$('#chipBudgetWrap').onclick = () => { go('settings'); setTimeout(() => $('#budget').focus(), 200); };
 
 /* ---------- Add / edit sheet ---------- */
 let editing = null, formMethod = 'cash', formCat = 'other', formReceipt = null, catTouched = false;
@@ -500,21 +671,23 @@ function setReceipt(blob) {
   else { img.hidden = true; img.removeAttribute('src'); $('#receiptHint').hidden = false; $('#receiptRemove').hidden = true; }
 }
 
-function openSheet(tx = null) {
+function openSheet(tx = null, opts = {}) {
   editing = tx;
-  const d = tx ? new Date(tx.date) : new Date();
+  const base = sameDay(selDay, new Date()) ? new Date() : new Date(selDay.getFullYear(), selDay.getMonth(), selDay.getDate(), 12);
+  const d = tx ? new Date(tx.date) : base;
   $('#sheetTitle').textContent = tx ? '改一筆' : '記一筆';
+  $('#curSym').textContent = curSym();
   $('#fAmount').value = tx ? tx.amount.toFixed(2) : '';
   $('#fMerchant').value = tx?.merchant || '';
   $('#fNote').value = tx?.note || '';
   $('#fDate').value = localDate(d); $('#fTime').value = localTime(d);
-  setMethod(tx?.method || 'cash'); setCat(tx?.category || 'other'); catTouched = !!tx;
+  setMethod(tx?.method || opts.method || 'cash'); setCat(tx?.category || 'other'); catTouched = !!tx;
   setReceipt(tx?.receipt || null); $('#scanStatus').textContent = '';
-  $('#deleteTx').hidden = !tx;
+  $('#deleteTx').hidden = !tx; $('#deleteTop').hidden = !tx; $('#headSpacer').hidden = !!tx;
   $('#sheetBg').style.display = 'block'; requestAnimationFrame(() => $('#sheet').classList.add('open'));
-  if (!tx) setTimeout(() => $('#fAmount').focus(), 260);
+  if (!tx && !opts.noFocus) setTimeout(() => $('#fAmount').focus(), 280);
 }
-function closeSheet() { $('#sheet').classList.remove('open'); setTimeout(() => $('#sheetBg').style.display = 'none', 250); }
+function closeSheet() { $('#sheet').classList.remove('open'); setTimeout(() => $('#sheetBg').style.display = 'none', 260); }
 
 async function saveForm() {
   const amount = parseAmount($('#fAmount').value);
@@ -526,15 +699,21 @@ async function saveForm() {
     merchant: $('#fMerchant').value.trim(), note: $('#fNote').value.trim(),
     date: (isNaN(date) ? new Date() : date).toISOString(), receipt: formReceipt,
   };
-  const wasEdit = !!editing;
-  await DB.put(tx); closeSheet(); await load();
-  if (wasEdit) toast('改好咗'); else showRoast(roastFor(tx, txs));
+  const isNew = !editing;
+  if (isNew) { tx.roast = roastFor(tx, [...txs, tx]); tx.roastEm = pick(EMOJI[level()]); }
+  thumbs.delete(tx.id);
+  await DB.put(tx); closeSheet();
+  selDay = new Date(tx.date); await load();
+  if (isNew) setTimeout(() => showRoast(tx.roast, tx.roastEm), 280); else toast('改好咗');
 }
 
+const del = async () => { if (editing && confirm('真係刪？刪咗唔代表冇使過喎。')) { await DB.del(editing.id); closeSheet(); toast('刪咗，當冇發生過 🙈'); load(); } };
 $('#addBtn').onclick = () => openSheet();
+$('#actCash').onclick = () => openSheet(null, { method: 'cash' });
+$('#actScan').onclick = () => { openSheet(null, { noFocus: true }); $('#receiptCam').click(); };
 $('#cancelTx').onclick = closeSheet; $('#sheetBg').onclick = closeSheet;
-$('#saveTx').onclick = saveForm; $('#saveTxTop').onclick = saveForm;
-$('#deleteTx').onclick = async () => { if (editing && confirm('真係刪？刪咗唔代表冇使過喎。')) { await DB.del(editing.id); closeSheet(); toast('刪咗，當冇發生過 🙈'); load(); } };
+$('#saveTx').onclick = saveForm;
+$('#deleteTx').onclick = del; $('#deleteTop').onclick = del;
 $('#receiptRemove').onclick = () => setReceipt(null);
 $('#receiptPreview').onclick = () => { $('#viewerImg').src = $('#receiptPreview').src; $('#viewer').style.display = 'grid'; };
 $('#viewer').onclick = () => $('#viewer').style.display = 'none';
@@ -593,11 +772,12 @@ async function importFromUrl() {
   if (!(amount > 0)) { toast('捷徑俾嘅銀碼睇唔明喎'); return null; }
   const merchant = (p.get('merchant') || '').trim();
   const card = (p.get('card') || '').trim();
-  const recent = (await DB.all()).find(t => t.source === 'auto' && t.amount === amount && t.merchant === merchant && Date.now() - t.createdAt < 120000);
-  if (recent) return null;
+  const all = await DB.all();
+  if (all.find(t => t.source === 'auto' && t.amount === amount && t.merchant === merchant && Date.now() - t.createdAt < 120000)) return null;
   const method = ['cash', 'card', 'applepay'].includes(p.get('method')) ? p.get('method') : 'applepay';
   const tx = { id: uid(), amount, merchant, method, category: guessCat(merchant), note: card ? `用 ${card} 俾` : '',
     date: new Date().toISOString(), receipt: null, source: 'auto', createdAt: Date.now() };
+  tx.roast = roastFor(tx, [...all, tx]); tx.roastEm = pick(EMOJI[level()]);
   await DB.put(tx);
   return tx;
 }
@@ -610,16 +790,16 @@ $('#testAuto').onclick = () => { location.href = `${appUrl}?amount=${encodeURICo
 $('#currency').value = settings.currency; $('#budget').value = settings.budget;
 $('#currency').onchange = e => { settings.currency = e.target.value; saveSettings(); render(); };
 $('#budget').onchange = e => { settings.budget = e.target.value; saveSettings(); render(); };
-const LVL_INTRO = ['好啦，我會溫柔啲 😇', '正常發揮 💅', '你自己揀㗎，唔好喊 🔥'];
+const LVL_INTRO = [['好啦，我會溫柔啲。', '😇'], ['正常發揮。', '💅'], ['你自己揀㗎，唔好喊。', '🔥']];
 const setLvl = l => document.querySelectorAll('#lvl button').forEach(b => b.classList.toggle('on', +b.dataset.l === +l));
 setLvl(settings.roast);
-$('#lvl').onclick = e => { const b = e.target.closest('button'); if (!b) return; settings.roast = +b.dataset.l; saveSettings(); setLvl(settings.roast); render(); showRoast(LVL_INTRO[settings.roast - 1]); };
+$('#lvl').onclick = e => { const b = e.target.closest('button'); if (!b) return; settings.roast = +b.dataset.l; saveSettings(); setLvl(settings.roast); render(); showRoast(...LVL_INTRO[settings.roast - 1]); };
 
 const download = (name, blob) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
 $('#exportCsv').onclick = () => {
   const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const rows = [['日期', '時間', '銀碼', '貨幣', '舖頭', '類別', '點俾錢', '備註', '有收據']]
-    .concat(txs.map(t => { const d = new Date(t.date); return [localDate(d), localTime(d), t.amount.toFixed(2), settings.currency, t.merchant, CAT[t.category]?.n, METHOD_LABEL[t.method], t.note, t.receipt ? '有' : '冇']; }));
+  const rows = [['日期', '時間', '銀碼', '貨幣', '舖頭', '類別', '點俾錢', '備註', '慳姐評語', '有收據']]
+    .concat(txs.map(t => { const d = new Date(t.date); return [localDate(d), localTime(d), t.amount.toFixed(2), settings.currency, t.merchant, CAT[t.category]?.n, METHOD_LABEL[t.method], t.note, t.roast, t.receipt ? '有' : '冇']; }));
   download(`慳姐記數-${localDate(new Date())}.csv`, new Blob(['﻿' + rows.map(r => r.map(esc).join(',')).join('\n')], { type: 'text/csv' }));
 };
 const blobToData = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
@@ -639,7 +819,7 @@ $('#importJson').onchange = async e => {
 };
 
 /* ---------- Boot ---------- */
-importFromUrl().then(async tx => { await load(); if (tx) showRoast(`✓ 記低咗 ${fmt(tx.amount)}${tx.merchant ? '（' + tx.merchant + '）' : ''}。` + roastFor(tx, txs)); });
+importFromUrl().then(async tx => { await load(); if (tx) showRoast(`記低咗 ${fmt(tx.amount)}${tx.merchant ? '（' + tx.merchant + '）' : ''}\n${tx.roast}`, tx.roastEm); });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
 </script>
 </body>
