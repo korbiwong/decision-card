@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="theme-color" content="#14213d">
-<meta name="app-version" content="2026-12-18j">
+<meta name="app-version" content="2026-12-18l">
 <title>決策卡 · 港股 · 美股</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -423,7 +423,7 @@ const score=r=>(r.a.lamp==='🟢'?100:r.a.word==='等回調'?50:r.a.lamp==='🟡
 async function scan(m){
   m=m||market; if(busy) return; busy=true; $('refresh').disabled=true; const bar=$('prog').firstElementChild; bar.style.width='20%';
   try{
-    const [sig,q]=await Promise.all([getJSON('signals_'+m+'.json'),getJSON('quotes.json').catch(()=>quotes),loadIntra()]); quotes=keepFH(q||quotes);
+    const [sig,q]=await Promise.all([getJSON('signals_'+m+'.json'),getJSON('quotes.json').catch(()=>quotes),loadIntra()]); quotes=keepFH(q||quotes); mergeVQ(m);
     const rows=(sig.all||[]).map(a=>({code:a.code,name:a.name||'',a,bars:(a.recent||[]).map(x=>({d:x.d,h:x.h,l:x.l,c:x.c})),liveAt:null}));
     const idx={}; for(const i of (sig.indices||[])) if(i&&Number.isFinite(i.close)) idx[i.sym]={close:i.close,chg:Number.isFinite(i.chg)?i.chg:0,lamp:i.lamp||'🟡',name:i.name,date:sig.date};
     state[m]={rows,idx,at:Date.now(),date:sig.date,generated:sig.generated,breadth:sig.breadth};
@@ -434,11 +434,16 @@ async function scan(m){
 }
 let fhQ={}, fhAt=null, ftQ={HK:{},US:{}}, ftAt={HK:null,US:null};
 function keepFH(q){ if(q===quotes) return q; for(const m of ['HK','US']) if(ftAt[m]&&Date.now()-new Date(ftAt[m])<2*60e3) q[m]=Object.assign({},q[m]||{},ftQ[m]); if(fhAt&&(!q.at||new Date(fhAt)>new Date(q.at))&&Date.now()-new Date(fhAt)<15*60e3){ q.US=Object.assign({},q.US||{},fhQ); q.atFH=fhAt; } return q; }
-function applyQuotes(m){ const qm=quotes[m]||{}; for(const r of state[m].rows){ const q=qm[r.code]; if(!q) continue; r.live=q; r.liveAt=(ftQ[m][r.code]&&ftAt[m])||(m==='US'&&quotes.atFH)||quotes.at; if(q.d>r.a.date){ const b=r.bars.find(b=>b.d===q.d); if(!b) r.bars.push({d:q.d,h:q.h,l:q.l,c:q.p}); else { b.h=Math.max(b.h,q.h); b.l=Math.min(b.l,q.l); b.c=q.p; } } }
+function applyQuotes(m){ const qm=quotes[m]||{}; for(const r of state[m].rows){ const q=qm[r.code]; if(!q) continue; r.live=q; r.liveAt=(ftQ[m][r.code]&&ftAt[m])||(m==='US'&&quotes.atFH)||(vqQ[m][r.code]&&quotes['atV'+m])||quotes.at; if(q.d>r.a.date){ const b=r.bars.find(b=>b.d===q.d); if(!b) r.bars.push({d:q.d,h:q.h,l:q.l,c:q.p}); else { b.h=Math.max(b.h,q.h); b.l=Math.min(b.l,q.l); b.c=q.p; } } }
   for(const k of CFG[m].idx){ const q=qm[k]; if(q){ state[m].idx[k]=state[m].idx[k]||{name:CFG[m].idxName[k]}; state[m].idx[k].close=q.p; state[m].idx[k].chg=q.chg; state[m].idx[k].lamp=q.chg>0.5?'🟢':q.chg<-0.5?'🔴':'🟡'; } } }
 let PAUSED=false;
+/* login 版：唔靠 GitHub 排程，經 vault Worker 直接去 Yahoo 攞最新價（指數、持倉、自選、比較、頭 30 隻）。 */
+let vqAt={HK:0,US:0}, vqQ={HK:{},US:{}};
+async function vaultLive(m){ if(!VAULT) return 0; const idx=CFG[m].idx, codes=[...new Set([...idx,...holdOf(m).map(h=>h.code),...watchOf(m),...cmpOf(m),...LS.get(RK,[]).filter(e=>e.sell==null&&(e.m||'HK')===m).map(e=>e.code),...(m===market?visibleRows():state[m].rows).slice(0,40).map(r=>r.code)])].slice(0,40);
+  try{ const r=await fetch('/api/quote?m='+m+'&codes='+encodeURIComponent(codes.join(',')),{credentials:'same-origin',cache:'no-store'}); if(!r.ok) return 0; const j=await r.json(); const n=Object.keys(j.q||{}).length; if(n){ vqQ[m]=j.q; vqAt[m]=Date.now(); } return n; }catch(e){ return 0; } }
+function mergeVQ(m){ if(!vqAt[m]) return; const gh=quotes.at?new Date(quotes.at).getTime():0; if(vqAt[m]<=gh) return; quotes[m]=Object.assign({},quotes[m]||{},vqQ[m]); quotes['atV'+m]=new Date(vqAt[m]).toISOString(); }
 async function live(){ if(busy||document.hidden||PAUSED) return; const m=market; if(!state[m].rows.length) return;
-  try{ quotes=keepFH(await getJSON('quotes.json')); await loadIntra(); applyQuotes(m); liveLog={at:Date.now(),ok:true,msg:''}; autoCheck(m); resolvePredictions(m); checkAlerts(m); renderAll(); }
+  try{ const [q]=await Promise.all([getJSON('quotes.json'),vaultLive(m)]); quotes=keepFH(q); mergeVQ(m); await loadIntra(); applyQuotes(m); liveLog={at:Date.now(),ok:true,msg:''}; autoCheck(m); resolvePredictions(m); checkAlerts(m); renderAll(); }
   catch(e){ liveLog={at:Date.now(),ok:false,msg:errMsg(e)}; renderMarket(); } }
 /* ---------- render ---------- */
 const SL=r=>{ if(r.extra) return r.a; const p=plan(r,'short'); return p||r.a; };
@@ -452,12 +457,12 @@ function renderMarket(){ const cfg=CFG[market], st=state[market], rows=st.rows, 
   $('mkTitle').textContent=market==='HK'?'今日港股':'今日美股';
   $('mk').innerHTML=cfg.idx.map(k=>{const v=st.idx[k];return `<div class="bx"><div class="k">${esc((v&&v.name)||cfg.idxName[k])}</div><div class="v">${v&&Number.isFinite(v.close)?v.lamp+' '+pct(v.chg):'—'}</div><div class="k">${v&&Number.isFinite(v.close)?v.close.toLocaleString('en-US',{maximumFractionDigits:0}):''}</div></div>`}).join('')+
   `<div class="bx"><div class="k">廣度（20 日線上）</div><div class="v">${rows.length?(b>=.6?'🟢':b<=.4?'🔴':'🟡')+' '+Math.round(b*100)+'%':'—'}</div><div class="k">${rows.length?rows.filter(r=>r.a.aboveS20).length+'/'+rows.length+' 隻':''}</div></div>`;
-  const lt=(market==='US'&&quotes.atFH)||quotes.at||0;
+  const lt=[(market==='US'&&quotes.atFH)||0,quotes.at||0,quotes['atV'+market]||0].map(x=>x?new Date(x).getTime():0).reduce((a,b)=>Math.max(a,b),0);
   const tzN=market==='HK'?'Asia/Hong_Kong':'America/New_York';
   const nowLoc=new Date(new Date().toLocaleString('en-US',{timeZone:tzN})), qLoc=lt?new Date(new Date(lt).toLocaleString('en-US',{timeZone:tzN})):null;
   const wk=nowLoc.getDay()>=1&&nowLoc.getDay()<=5, hm=nowLoc.getHours()*60+nowLoc.getMinutes(), open=570, close=960;
   let qNote=''; if(qLoc&&wk){ const sameDay=qLoc.toDateString()===nowLoc.toDateString(), qhm=qLoc.getHours()*60+qLoc.getMinutes(), ageMin=(nowLoc-qLoc)/60000;
-    if(hm>=open&&hm<close&&ageMin>40) qNote='⚠️ 報價 '+Math.round(ageMin)+' 分鐘冇更新（GitHub 排程漏咗）。即時價請睇 Futubull。';
+    if(hm>=open&&hm<close&&ageMin>40) qNote='⚠️ 報價 '+Math.round(ageMin)+' 分鐘冇更新（GitHub 排程漏咗）。'+(VAULT?'Login 版會自動經 Cloudflare 補，等多陣或者撳「更新」。':'用 login 版（vault 網址）就唔使靠 GitHub 排程。')+'即時價請睇 Futubull。';
     else if(hm>=close&&sameDay&&qhm<close-10) qNote='⚠️ 已收市，但報價停喺 '+qLoc.toTimeString().slice(0,5)+'，唔係收市價。收市價要等收市掃描。';
     else if(hm>=close&&sameDay) qNote='已收市'; }
   const nG=rows.filter(r=>SL(r).lamp==='🟢').length,nY=rows.filter(r=>SL(r).lamp==='🟡').length,nR=rows.filter(r=>SL(r).lamp==='🔴').length;
@@ -820,10 +825,12 @@ const MODEL='claude-opus-5-5';
 const RELAY_URL=LS.get('relay_url','')||'https://decision-card-relay.eddie831.workers.dev';
 const relayPass=()=>LS.get('relay_pass','');
 const useRelay=()=>!!(RELAY_URL&&relayPass());
-const hasClaude=()=>useRelay()||!!anKey();
+const useVaultAI=()=>VAULT&&!useRelay()&&!anKey();
+const hasClaude=()=>useRelay()||!!anKey()||VAULT;
 function parseLooseJSON(t){ t=t.replace(/```json|```/g,'').trim(); const starts=[]; for(let k=0;k<t.length;k++) if(t[k]==='{') starts.push(k);
   const end=t.lastIndexOf('}'); for(const a of starts){ try{ return JSON.parse(t.slice(a,end+1)); }catch(e){} } throw new Error('Claude 回覆唔係完整 JSON（可能太長被截斷），再撳一次'); }
 function apiErr(status,j){ const m=(j&&j.error&&j.error.message)||''; const ty=(j&&j.error&&j.error.type)||'';
+  if(ty==='vault_config_error') return 'Login 版未設 Claude key：Cloudflare → Workers → decision-card-vault → Settings → Variables and Secrets → Add → Secret，名叫 ANTHROPIC_API_KEY。';
   if(ty==='relay_auth_error') return 'Relay 密碼唔啱：去「設定」再打一次。';
   if(ty==='relay_config_error') return 'Relay 未設定好（Cloudflare 未加 ANTHROPIC_API_KEY 或 RELAY_PASS）。';
   if(status===401||ty==='authentication_error') return 'API key 唔啱：重新喺 console.anthropic.com 整一條，貼落「設定」。';
@@ -836,9 +843,9 @@ function apiErr(status,j){ const m=(j&&j.error&&j.error.message)||''; const ty=(
 const STALL='Claude 90 秒冇回應（網絡斷咗，或者手機轉咗去第二個 app），再撳一次。';
 async function claudeRaw(body,onProg){ if(!hasClaude()) throw {code:'nokey'};
   const relay=useRelay(), headers={'content-type':'application/json','anthropic-version':'2023-06-01','anthropic-beta':'server-side-fallback-2026-07-01'};
-  if(relay) headers['x-relay-pass']=relayPass(); else { headers['x-api-key']=anKey(); headers['anthropic-dangerous-direct-browser-access']='true'; }
+  const vai=useVaultAI(); if(relay) headers['x-relay-pass']=relayPass(); else if(vai) headers['x-vault']='1'; else { headers['x-api-key']=anKey(); headers['anthropic-dangerous-direct-browser-access']='true'; }
   const ac=new AbortController(); let idle; const poke=()=>{ clearTimeout(idle); idle=setTimeout(()=>ac.abort(),90000); }; poke();
-  let r; try{ r=await fetch(relay?RELAY_URL.replace(/\/+$/,'')+'/v1/messages':'https://api.anthropic.com/v1/messages',{method:'POST',signal:ac.signal,headers,body:JSON.stringify({...body,fallbacks:'default',stream:true})}); }
+  let r; try{ r=await fetch(relay?RELAY_URL.replace(/\/+$/,'')+'/v1/messages':vai?'/api/claude':'https://api.anthropic.com/v1/messages',{method:'POST',signal:ac.signal,headers,body:JSON.stringify({...body,fallbacks:'default',stream:true})}); }
   catch(e){ clearTimeout(idle); throw new Error(ac.signal.aborted?STALL:'連唔到 Anthropic（網絡或者瀏覽器阻擋）：'+e.message); }
   if(!r.ok){ clearTimeout(idle); let j=null; try{ j=await r.json(); }catch(e){} throw new Error(apiErr(r.status,j)); }
   const msg={content:[],stop_reason:null,stop_details:null,model:''}, js={};
@@ -1354,7 +1361,7 @@ $('addBtn').onclick=()=>{ const c=CFG[market].norm($('addCode').value.trim()); i
 $('resetBtn').onclick=()=>copyText(JSON.stringify({HK:watchOf('HK'),US:watchOf('US')}),'已 copy，貼落 repo 嘅 watch.json');
 document.addEventListener('click',ev=>{ const u=ev.target.closest('[data-unwatch]'); if(u){ ev.preventDefault(); setWatch(market,watchOf(market).filter(c=>c!==u.dataset.unwatch)); renderAll(); return; } const st=ev.target.closest('[data-star]'); if(st){ ev.preventDefault(); const c=st.dataset.star, w=watchOf(market); setWatch(market,w.includes(c)?w.filter(x=>x!==c):[...w,c]); renderAll(); } });
 $('pauseBtn').onclick=()=>{ PAUSED=!PAUSED; $('pauseBtn').textContent=PAUSED?'▶ 繼續更新':'⏸ 暫停更新'; $('pauseBtn').style.outline=PAUSED?'2px solid var(--wait)':''; toast(PAUSED?'已暫停自動更新，慢慢睇。撳「繼續更新」或者「更新」攞最新價。':'已恢復自動更新'); if(!PAUSED){ live(); finnhubTick(); } };
-$('refresh').onclick=async()=>{ await scan(market); if(market==='US') finnhubTick(); };
+$('refresh').onclick=async()=>{ await scan(market); if(VAULT) live(); if(market==='US') finnhubTick(); };
 
 /* ---------- Finnhub real-time (US only, optional key) ---------- */
 let fhTimer=null, fhBusy=false;
@@ -1398,7 +1405,7 @@ hashImport();
 vaultPull().then(holdQuoteTick); setInterval(holdQuoteTick,300000);
 renderAll();
 applyLang();
-(async()=>{ await scan(market); liveTimer=setInterval(live,3*60*1000); startFinnhub(); startFutu(); document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ live(); finnhubTick(); futuTick(); } }); })();
+(async()=>{ await scan(market); if(VAULT) live(); liveTimer=setInterval(live,3*60*1000); startFinnhub(); startFutu(); document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ live(); finnhubTick(); futuTick(); } }); })();
 })();
 </script>
 </body></html>
