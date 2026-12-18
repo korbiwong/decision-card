@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="theme-color" content="#14213d">
-<meta name="app-version" content="2026-12-18f">
+<meta name="app-version" content="2026-12-18g">
 <title>決策卡 · 港股 · 美股</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1173,7 +1173,7 @@ $('cmpFromWatch').onclick=()=>{ const w=watchOf(market).filter(c=>state[market].
 $('cmpFromTop').onclick=()=>{ const f=filter; filter='top'; const l=visibleRows().slice(0,3).map(r=>r.code); filter=f; if(!l.length){ toast('今日冇值得睇嘅股'); return; } setCmp(market,l); renderAll(); };
 document.addEventListener('click',ev=>{ const a=ev.target.closest('[data-cmp]'); if(a){ ev.preventDefault(); ev.stopPropagation(); toggleCmp(a.dataset.cmp); return; } const rm=ev.target.closest('[data-cmprm]'); if(rm){ setCmp(market,cmpOf(market).filter(c=>c!==rm.dataset.cmprm)); renderAll(); return; } const cp=ev.target.closest('[data-cp]'); if(cp){ cmpP=cp.dataset.cp; LS.set('cmpP',cmpP); renderCompare(); } },true);
 /* ---------- 持倉（只存喺你部機，唔會上 GitHub） ---------- */
-const HK_='holdings_v1'; const holdAll=()=>LS.get(HK_,[]), setHold=l=>{ LS.set(HK_,l); vaultPush(); }, holdOf=m=>holdAll().filter(h=>h.m===m);
+const HK_='holdings_v1'; const holdAll=()=>LS.get(HK_,[]), setHold=l=>{ LS.set(HK_,l); vaultPush(); setTimeout(holdQuoteTick,800); }, holdOf=m=>holdAll().filter(h=>h.m===m);
 /* vault：經 Cloudflare Worker（要登入）開嘅時候，持倉同步去 Cloudflare KV。GitHub Pages／本機就只存喺瀏覽器。 */
 const VAULT=!/(^|\.)github\.io$|^localhost$|^127\./.test(location.hostname); let vaultSt={on:false,email:'',at:'',err:''}, vaultT=null;
 const vaultData=()=>({holdings:holdAll(),totals:{HK:LS.get('hold_total_HK',0),US:LS.get('hold_total_US',0)}});
@@ -1181,12 +1181,22 @@ function vaultPush(){ if(!VAULT||!vaultSt.on) return; clearTimeout(vaultT); vaul
 async function vaultPull(){ if(!VAULT) return; try{ const r=await fetch('/api/holdings',{credentials:'same-origin',cache:'no-store'}); if(!r.ok) throw new Error(r.status===401||r.status===403?'未登入或者冇權限':'HTTP '+r.status); const j=await r.json(); vaultSt={on:true,email:j.email||'',at:(j.data&&j.data.at)||'',err:''};
     if(j.data&&Array.isArray(j.data.holdings)){ LS.set(HK_,j.data.holdings); const t=j.data.totals||{}; for(const m of ['HK','US']) LS.set('hold_total_'+m,+t[m]||0); } else if(holdAll().length) vaultPush();
   }catch(e){ vaultSt={on:false,email:'',at:'',err:'連唔到 vault：'+(e.message||e)}; } renderAll(); }
+/* 持倉自動報價：唔喺掃描／報價名單嘅持倉（例如新上市），經 vault Worker 去 Yahoo 攞價。持倉唔會寫入 GitHub。 */
+const hq={HK:{},US:{}}; let hqBusy=false;
+async function holdQuoteTick(){ if(!VAULT||hqBusy||document.hidden) return; hqBusy=true;
+  try{ let n=0; for(const m of ['HK','US']){ const codes=[...new Set(holdOf(m).map(h=>h.code))].filter(c=>!state[m].rows.some(r=>r.code===c)&&!(quotes[m]||{})[c]);
+      if(!codes.length) continue; const r=await fetch('/api/quote?m='+m+'&codes='+encodeURIComponent(codes.join(',')),{credentials:'same-origin',cache:'no-store'}); if(!r.ok) continue; const j=await r.json();
+      for(const [c,q] of Object.entries(j.q||{})){ if(q&&Number.isFinite(q.p)){ hq[m][c]=q; n++; } } }
+    if(n) renderAll();
+  }catch(e){ /* 下次再試 */ }
+  hqBusy=false; }
 let holdOpen=null;
 const CAP=10, DEF_SELL='1. 上限：每隻股唔超過總投資 10%，超過就沽返落 10%。\n2. 理由：買入理由唔再成立就沽，賺蝕都一樣。\n3. 跌市：唔好因為價錢沽，先睇第 1、2 條。';
 const holdTotal=m=>+LS.get('hold_total_'+m,0)||0;
 function holdPrice(h){ const r=state[h.m].rows.find(x=>x.code===h.code), q=(quotes[h.m]||{})[h.code];
   if(r) return {p:r.live?r.live.p:r.a.entry, chg:r.live?r.live.chg:r.a.chg, r, src:r.live?'報價':'收市'};
   if(q) return {p:q.p, chg:q.chg, r:null, src:'報價'};
+  if(hq[h.m][h.code]) return {p:hq[h.m][h.code].p, chg:hq[h.m][h.code].chg, r:null, src:'報價'};
   if(Number.isFinite(h.px)) return {p:h.px, chg:null, r:null, src:'手動（'+(h.pxAt||'')+'）'};
   return null; }
 function parseHold(text){ const out=[]; for(const line of String(text||'').split(/\n|;/)){ const t=line.trim().split(/[\s,]+/); if(t.length<3) continue; const code=CFG[market].norm(t[0]); const qty=+t[1], cost=+String(t[2]).replace(/[$@]/g,''); if(!code||!(qty>0)||!(cost>0)) continue; out.push({code,qty,cost,thesis:t.slice(3).join(' ')}); } return out; }
@@ -1313,7 +1323,7 @@ checkVersion(); document.addEventListener('visibilitychange',()=>{ if(!document.
 /* ---------- boot ---------- */
 holdBind();
 hashImport();
-vaultPull();
+vaultPull().then(holdQuoteTick); setInterval(holdQuoteTick,300000);
 renderAll();
 applyLang();
 (async()=>{ await scan(market); liveTimer=setInterval(live,3*60*1000); startFinnhub(); startFutu(); document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ live(); finnhubTick(); futuTick(); } }); })();
