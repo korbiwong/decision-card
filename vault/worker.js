@@ -53,13 +53,13 @@ export default {
     // 持倉報價：app 傳持倉代號嚟（唔喺 GitHub 報價名單嗰啲，例如新上市），Worker 去 Yahoo 攞最近收市／延遲價。
     if (url.pathname === '/api/quote') {
       const m = url.searchParams.get('m') === 'HK' ? 'HK' : 'US';
-      const codes = [...new Set(String(url.searchParams.get('codes') || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean))].slice(0, 40);
+      const codes = [...new Set(String(url.searchParams.get('codes') || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean))].slice(0, hist ? 5 : 40);
       const ok = m === 'HK' ? /^\d{1,5}$/ : /^[A-Z.\-]{1,6}$/;
-      const q = {};
+      const q = {}, bars = {}, hist = url.searchParams.get('hist') === '1';
       await Promise.all(codes.filter(c => ok.test(c)).map(async c => {
         const sym = m === 'HK' ? String(parseInt(c, 10)).padStart(4, '0') + '.HK' : c;
         try {
-          const r = await fetch('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(sym) + '?range=5d&interval=1d', { headers: { 'user-agent': 'Mozilla/5.0' }, cf: { cacheTtl: 300 } });
+          const r = await fetch('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(sym) + (hist ? '?range=1y&interval=1d' : '?range=5d&interval=1d'), { headers: { 'user-agent': 'Mozilla/5.0' }, cf: { cacheTtl: 300 } });
           if (!r.ok) return;
           const j = await r.json(), res = j && j.chart && j.chart.result && j.chart.result[0];
           if (!res) return;
@@ -73,9 +73,10 @@ export default {
           q[c] = { p: r3(p), prev: Number.isFinite(prev) ? r3(prev) : null, chg: Number.isFinite(prev) && prev ? Math.round((p - prev) / prev * 10000) / 100 : null,
             h: Number.isFinite((qt.high || [])[li]) ? r3(qt.high[li]) : null, l: Number.isFinite((qt.low || [])[li]) ? r3(qt.low[li]) : null,
             d: ts[li] ? new Date(ts[li] * 1000).toISOString().slice(0, 10) : null };
+          if (hist) bars[c] = ts.map((t, i) => ({ d: new Date(t * 1000).toISOString().slice(0, 10), h: Number.isFinite((qt.high || [])[i]) ? r3(qt.high[i]) : null, l: Number.isFinite((qt.low || [])[i]) ? r3(qt.low[i]) : null, c: Number.isFinite((qt.close || [])[i]) ? r3(qt.close[i]) : null, v: Number.isFinite((qt.volume || [])[i]) ? qt.volume[i] : 0 })).filter(b => b.c != null);
         } catch (e) { /* 攞唔到就略過 */ }
       }));
-      return json({ m, q, at: new Date().toISOString() });
+      return json(hist ? { m, q, bars, at: new Date().toISOString() } : { m, q, at: new Date().toISOString() });
     }
 
     // 其他：由 GitHub Pages 攞 app 同數據（只准 GET／HEAD）

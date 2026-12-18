@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="theme-color" content="#14213d">
-<meta name="app-version" content="2026-12-18g">
+<meta name="app-version" content="2026-12-18h">
 <title>決策卡 · 港股 · 美股</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -691,7 +691,7 @@ function myTrades(code){ const real=LS.get(RK,[]).filter(e=>e.code===code&&(e.m|
   if(!real.length&&!pt.length&&!al.length) return '<div class="muted small">你未有呢隻嘅紀錄。</div>';
   return '<ul class="plan" style="padding-left:18px">'+real.map(e=>`<li>💰 真實：${e.sell==null?'持有緊':'已賣'} ${e.qty} 股，買入 ${money(e.buy)}${e.sell!=null?'，賣出 '+money(e.sell):''}</li>`).join('')+pt.map(e=>`<li>📒 Paper trade：入 ${money(e.entry)}，止蝕 ${money(e.stop)}，目標 ${money(e.target)}</li>`).join('')+al.map(a=>`<li>🔔 提醒：${a.dir==='up'?'升到':'跌到'} ${money(a.price)}</li>`).join('')+'</ul>'; }
 function renderDetail(){ if(!dCode) return; const rows=state[market].rows, i=rows.findIndex(x=>x.code===dCode); const body=$('dBody');
-  if(i<0){ $('dTitle').textContent=dCode; body.innerHTML='<div class="panel muted">呢隻唔喺今次掃描（成交太少、股價太低，或者代號錯）。</div>'; return; }
+  if(i<0){ $('dTitle').textContent=dCode; if(holdOf(market).some(h=>h.code===dCode)) return heldDetail(dCode,body); body.innerHTML='<div class="panel muted">呢隻唔喺今次掃描（成交太少、股價太低，或者代號錯）。</div>'; return; }
   const r=rows[i], a=r.a, h=dH||sumH, pl=plan(r,h), p=r.live?r.live.p:a.entry, chg=r.live?r.live.chg:a.chg;
   $('dTitle').textContent=r.code+' '+r.name; $('dStar').textContent=inWatch(market,r.code)?'★':'☆'; $('dStar').dataset.star=r.code;
   body.innerHTML=`<div class="card ${lampCls(pl?pl.lamp:a.lamp)}">
@@ -1190,6 +1190,37 @@ async function holdQuoteTick(){ if(!VAULT||hqBusy||document.hidden) return; hqBu
     if(n) renderAll();
   }catch(e){ /* 下次再試 */ }
   hqBusy=false; }
+/* 唔喺掃描名單嘅持倉（例如新上市）：經 vault Worker 攞 1 年日線，即場計走勢、均線同風險。 */
+const hqBars={HK:{},US:{}};
+async function heldBars(m,code){ if(hqBars[m][code]) return hqBars[m][code]; if(!VAULT) return null;
+  const r=await fetch('/api/quote?hist=1&m='+m+'&codes='+encodeURIComponent(code),{credentials:'same-origin',cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status);
+  const j=await r.json(), q=(j.q||{})[code]; if(q&&Number.isFinite(q.p)) hq[m][code]=q; const b=(j.bars||{})[code]; if(b&&b.length) hqBars[m][code]=b; return hqBars[m][code]||null; }
+function heldChart(bars,cost){ const W=440,H=170,pd=4, c=bars.map(b=>b.c), ma=n=>c.map((_,i)=>i+1<n?null:c.slice(i+1-n,i+1).reduce((s,x)=>s+x,0)/n);
+  const m50=ma(50), m200=ma(200), all=[...c,...m50.filter(Number.isFinite),...m200.filter(Number.isFinite),...(Number.isFinite(cost)?[cost]:[])], lo=Math.min(...all), hi=Math.max(...all);
+  const X=i=>pd+i*(W-2*pd)/Math.max(1,c.length-1), Y=v=>pd+(hi-v)/((hi-lo)||1)*(H-2*pd);
+  const path=a=>a.map((v,i)=>Number.isFinite(v)?[X(i),Y(v)]:null).filter(Boolean).map((p,k)=>(k?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;margin-top:8px">${Number.isFinite(cost)?`<line x1="0" x2="${W}" y1="${Y(cost).toFixed(1)}" y2="${Y(cost).toFixed(1)}" stroke="var(--wait)" stroke-dasharray="4 4"/>`:''}<path d="${path(m200)}" fill="none" stroke="var(--ink3)" stroke-width="1.2"/><path d="${path(m50)}" fill="none" stroke="#d97706" stroke-width="1.2"/><path d="${path(c)}" fill="none" stroke="#2563eb" stroke-width="1.8"/></svg>
+  <div class="small"><span style="color:#2563eb">━</span> 收市　<span style="color:#d97706">━</span> 50 日線　<span style="color:var(--ink3)">━</span> 200 日線${Number.isFinite(cost)?'　<span style="color:var(--wait)">┅</span> 你嘅成本':''}　· ${esc(bars[0].d)} 至 ${esc(bars[bars.length-1].d)}</div>`; }
+async function heldDetail(code,body){ const m=market, h=holdOf(m).find(x=>x.code===code), cur=ccy();
+  $('dStar').textContent=''; body.innerHTML='<div class="panel muted">攞緊 '+esc(code)+' 嘅一年數據…</div>';
+  let bars=null, err=''; try{ bars=await heldBars(m,code); }catch(e){ err=e.message||String(e); }
+  if(dCode!==code) return;
+  const q=hq[m][code]||(quotes[m]||{})[code], p=q?q.p:(bars&&bars.length?bars[bars.length-1].c:h&&h.px);
+  const f2=v=>Number.isFinite(v)?cur+v.toFixed(2):'—', sg=v=>Number.isFinite(v)?(v>=0?'+':'')+v.toFixed(1)+'%':'—';
+  let html=`<div class="card"><div class="row"><div><div class="price">${f2(p)} ${q&&Number.isFinite(q.chg)?`<span class="chg ${q.chg>=0?'up':'dn'}">${pct(q.chg)}</span>`:''}</div><div class="small">唔喺系統掃描名單（例如新上市），價錢同走勢由 Yahoo 即場攞，可能延遲約 15 分鐘。</div></div></div>`;
+  if(h&&Number.isFinite(p)) html+=`<div class="small" style="margin-top:8px"><b>你嘅持倉</b>：${h.qty} 股 · 平均成本 ${f2(h.cost)} · 市值 ${f2(p*h.qty)} · 賺蝕 ${f2((p-h.cost)*h.qty)}（${sg((p/h.cost-1)*100)}）</div>`;
+  if(!bars||bars.length<5){ html+=`<div class="panel muted" style="margin-top:10px">${VAULT?'攞唔到歷史數據'+(err?'（'+esc(err)+'）':'')+'。遲啲再試。':'要用 login 版（vault 網址）先攞到呢隻嘅數據。'}</div></div>`; body.innerHTML=html; return; }
+  const c=bars.map(b=>b.c), n=c.length, last=c[n-1], hi=Math.max(...bars.map(b=>b.h??b.c)), lo=Math.min(...bars.map(b=>b.l??b.c));
+  const rets=c.slice(1).map((v,i)=>Math.log(v/c[i])), mu=rets.reduce((s,x)=>s+x,0)/rets.length, vol=Math.sqrt(rets.reduce((s,x)=>s+(x-mu)**2,0)/Math.max(1,rets.length-1))*Math.sqrt(252)*100;
+  let pk=c[0], mdd=0; for(const v of c){ pk=Math.max(pk,v); mdd=Math.min(mdd,(v/pk-1)*100); }
+  const s50=sma(c,50), s200=sma(c,200), a=n>=30?analyse(bars.map(b=>({d:b.d,h:b.h??b.c,l:b.l??b.c,c:b.c,v:b.v||0}))):null;
+  html+=heldChart(bars,h&&h.cost);
+  const row=(k,v)=>`<tr><td>${k}</td><td style="text-align:right">${v}</td></tr>`;
+  html+=`<table class="ctbl" style="margin-top:10px;width:100%"><tbody>${row('期內回報（'+n+' 個交易日）',sg((last/c[0]-1)*100))}${row('52 週高位 / 低位',f2(hi)+' / '+f2(lo))}${row('離高位',sg((p/hi-1)*100))}${row('對 50 日線',s50?sg((p/s50-1)*100):'數據未夠')}${row('對 200 日線',s200?sg((p/s200-1)*100):'數據未夠（上市未夠 200 日）')}${row('年化波幅',vol.toFixed(0)+'%')}${row('最大跌幅（由高位計）',sg(mdd))}</tbody></table>`;
+  if(a) html+=`<div class="why" style="margin-top:10px"><b>系統規則點睇（短線 ${a.lamp} ${esc(a.word)}；中線 ${a.tf.mid}；長線 ${a.tf.long}）</b> ${esc(a.why)}</div>`;
+  else html+=`<div class="panel muted" style="margin-top:10px">上市日子太短（少過 30 日），系統規則未計到燈號。</div>`;
+  html+=`<div class="small" style="margin-top:8px">只係價格走勢，冇計基本面。新股上市初期上落通常特別大，數據少，均線同燈號參考價值都低啲。</div></div>`;
+  body.innerHTML=html; }
 let holdOpen=null;
 const CAP=10, DEF_SELL='1. 上限：每隻股唔超過總投資 10%，超過就沽返落 10%。\n2. 理由：買入理由唔再成立就沽，賺蝕都一樣。\n3. 跌市：唔好因為價錢沽，先睇第 1、2 條。';
 const holdTotal=m=>+LS.get('hold_total_'+m,0)||0;
@@ -1215,7 +1246,7 @@ function renderHold(){ const el=$('holdBody'); if(!el) return; const vl=$('vault
   if(missing.length) warn.push(`${missing.map(x=>esc(x.h.code)).join('、')} 唔喺掃描範圍，冇自動報價：喺佢張卡撳「改」入手動現價。`);
   const card=x=>{ const h=x.h, pr=x.pr, a=pr&&pr.r?pr.r.a:null, l=pr&&pr.r?SL(pr.r):null, open=holdOpen===h.code;
     return `<div class="card hcard ${l?lampCls(l.lamp):''}">
-      <div class="row"><div class="stock"${pr&&pr.r?` data-open="${esc(h.code)}"`:''}>${esc(h.code)} ${esc(CFG[market].names[h.code]||(pr&&pr.r&&pr.r.name)||'')}<small>${h.qty} 股 · 平均成本 ${f2(h.cost)} · ${x.wt!=null?'佔總投資 '+x.wt.toFixed(1)+'%':'佔呢度 '+x.w.toFixed(0)+'%'}</small></div>${l?`<div class="lamp"><div class="e">${l.lamp}</div><div class="w">${esc(l.word)}</div></div>`:''}</div>
+      <div class="row"><div class="stock" data-open="${esc(h.code)}">${esc(h.code)} ${esc(CFG[market].names[h.code]||(pr&&pr.r&&pr.r.name)||'')}<small>${h.qty} 股 · 平均成本 ${f2(h.cost)} · ${x.wt!=null?'佔總投資 '+x.wt.toFixed(1)+'%':'佔呢度 '+x.w.toFixed(0)+'%'}</small></div>${l?`<div class="lamp"><div class="e">${l.lamp}</div><div class="w">${esc(l.word)}</div></div>`:''}</div>
       <div class="hnums"><div><span>現價</span><b>${pr?f2(pr.p):'—'}</b><small>${pr?esc(pr.src)+(Number.isFinite(pr.chg)?' · '+pct(pr.chg):''):'冇報價'}</small></div><div><span>市值</span><b>${f0(x.val)}</b><small>成本 ${f0(x.cost)}</small></div><div><span>賺蝕</span><b class="${x.pl>=0?'up':'dn'}">${x.pl==null?'—':(x.pl>=0?'+':'−')+f0(Math.abs(x.pl)).replace(cur,cur)}</b><small>${x.plp==null?'':pct(x.plp)}</small></div></div>
       ${a?`<div class="small" style="margin-top:6px">止蝕參考 ${money(a.stop)}${pr.p<a.stop?' <b style="color:var(--stop)">（已經跌穿）</b>':''} · 中線 ${a.tf.mid} · 長線 ${a.tf.long}</div>`:''}
       ${x.over?`<div class="hwarn">超過上限：佔總投資 ${x.wt.toFixed(1)}%，上限 ${CAP}%。${x.cut!=null?'按第 1 條，沽約 '+x.cut+' 股返到 '+CAP+'%。':''}</div>`:''}
