@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="theme-color" content="#14213d">
-<meta name="app-version" content="2026-12-18c">
+<meta name="app-version" content="2026-12-18d">
 <title>決策卡 · 港股 · 美股</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -221,13 +221,13 @@ b.up{color:var(--go)!important}b.dn{color:var(--stop)!important}
 </div>
 
 <div class="view" id="v-hold">
+  <div id="holdBody"></div>
   <div class="panel">
-    <b>我嘅持倉</b><div class="muted">只存喺呢部機嘅瀏覽器，唔會上傳去 GitHub（個 repo 係公開嘅）。換機要再入一次。</div>
+    <b>加持倉</b><div class="muted">只存喺呢部機嘅瀏覽器，唔會上傳去 GitHub（個 repo 係公開嘅）。換機要再入一次。</div>
     <div class="pgrid" style="grid-template-columns:1fr 1fr 1fr"><label>代號<input id="hCode" placeholder="NVDA / 700" autocomplete="off"></label><label>股數<input id="hQty" type="number" step="any" inputmode="decimal"></label><label>平均成本 <span id="holdCcy"></span><input id="hCost" type="number" step="any" inputmode="decimal"></label></div>
     <div class="ctl"><input id="hWhy" placeholder="點解買（選填）"><button class="btn sm" id="holdAdd">加入</button></div>
     <details class="kid" style="margin-top:4px"><summary>一次過貼上</summary><div class="small">每行一隻：代號 股數 平均成本（之後可以加理由）。例如：<code>NVDA 8 163.13</code>。已經有嘅會更新股數同成本。</div><textarea id="holdPaste" rows="4" style="width:100%;margin-top:6px;padding:8px;border:var(--bd);border-radius:9px;background:var(--field);color:var(--ink);font:inherit"></textarea><button class="btn sm" id="holdImport" style="margin:6px 0 10px">匯入</button></details>
   </div>
-  <div id="holdBody"></div>
 </div>
 
 <div class="view" id="v-compare">
@@ -1218,6 +1218,12 @@ function renderHold(){ const el=$('holdBody'); if(!el) return; const list=holdOf
     <div class="row" style="justify-content:flex-start;gap:6px;margin-top:10px"><button class="btn sm" id="holdCmp">比較持倉${rows.length>5?'（頭 5 隻）':''}</button></div>
     <div class="note">只計你喺度入嘅股票，唔包現金同其他戶口。價錢用 app 嘅報價（可能延遲 15 分鐘），以券商為準。</div></div>
     <div class="grid">${rows.map(card).join('')}</div>`; }
+function hashImport(){ const m=location.hash.match(/^#hold=(HK|US):(.+)$/); if(!m) return; const mk=m[1]; let n=0;
+  try{ const l=holdAll(); for(const part of decodeURIComponent(m[2]).split(';')){ const [c,q,k]=part.split(','); const code=CFG[mk].norm((c||'').trim()), qty=+q, cost=+k; if(!code||!(qty>0)||!(cost>0)) continue;
+      const h=l.find(x=>x.m===mk&&x.code===code); if(h) Object.assign(h,{qty,cost}); else l.push({m:mk,code,qty,cost,thesis:'',sell:'',notes:[],added:new Date().toISOString().slice(0,10)}); n++; }
+    setHold(l); }catch(e){}
+  try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){ location.hash=''; }
+  if(n){ market=mk; capital=capOf(market); document.querySelectorAll('.mtab').forEach(x=>x.classList.toggle('on',x.dataset.m===mk)); view='hold'; setView(); setTimeout(()=>toast('已匯入 '+n+' 隻持倉（只存喺呢部機）'),300); } }
 function holdBind(){
   $('holdAdd').onclick=()=>{ const code=CFG[market].norm($('hCode').value.trim()), qty=+$('hQty').value, cost=+$('hCost').value; if(!code||!(qty>0)||!(cost>0)){ toast('要填代號、股數同平均成本'); return; } upsertHold({code,qty,cost,thesis:$('hWhy').value.trim()}); ['hCode','hQty','hCost','hWhy'].forEach(k=>$(k).value=''); renderHold(); toast('已加 '+code); };
   $('holdImport').onclick=()=>{ const l=parseHold($('holdPaste').value); if(!l.length){ toast('睇唔明：每行「代號 股數 平均成本」'); return; } l.forEach(upsertHold); $('holdPaste').value=''; renderHold(); toast('已匯入 '+l.length+' 隻'); };
@@ -1281,6 +1287,7 @@ async function checkVersion(){ try{ const t=await (await fetch('index.html?_='+D
 checkVersion(); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) checkVersion(); });
 /* ---------- boot ---------- */
 holdBind();
+hashImport();
 renderAll();
 applyLang();
 (async()=>{ await scan(market); liveTimer=setInterval(live,3*60*1000); startFinnhub(); startFutu(); document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ live(); finnhubTick(); futuTick(); } }); })();
