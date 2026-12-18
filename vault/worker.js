@@ -52,10 +52,10 @@ export default {
 
     // 持倉報價：app 傳持倉代號嚟（唔喺 GitHub 報價名單嗰啲，例如新上市），Worker 去 Yahoo 攞最近收市／延遲價。
     if (url.pathname === '/api/quote') {
-      const m = url.searchParams.get('m') === 'HK' ? 'HK' : 'US';
+      const m = url.searchParams.get('m') === 'HK' ? 'HK' : 'US', hist = url.searchParams.get('hist') === '1';
       const codes = [...new Set(String(url.searchParams.get('codes') || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean))].slice(0, hist ? 5 : 40);
       const ok = m === 'HK' ? /^\d{1,5}$/ : /^[A-Z.\-]{1,6}$/;
-      const q = {}, bars = {}, hist = url.searchParams.get('hist') === '1';
+      const q = {}, bars = {};
       await Promise.all(codes.filter(c => ok.test(c)).map(async c => {
         const sym = m === 'HK' ? String(parseInt(c, 10)).padStart(4, '0') + '.HK' : c;
         try {
