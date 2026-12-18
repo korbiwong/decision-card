@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="theme-color" content="#14213d">
-<meta name="app-version" content="2026-12-18d">
+<meta name="app-version" content="2026-12-18e">
 <title>決策卡 · 港股 · 美股</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -181,6 +181,7 @@ b.up{color:var(--go)!important}b.dn{color:var(--stop)!important}
 .hlog{margin-top:6px;border-left:2px solid var(--rule);padding-left:9px;font-size:12.5px;color:var(--ink2)}.hlog div{margin:3px 0}.hlog span{color:var(--ink3);margin-right:6px;font-variant-numeric:tabular-nums}
 .hedit{border-top:var(--bd);margin-top:10px;padding-top:8px}.hedit label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink2);margin-top:8px}.hedit textarea,.pgrid input:not([type=checkbox]){padding:8px;border:var(--bd);border-radius:9px;background:var(--field);color:var(--ink);font:inherit;min-width:0;resize:vertical}
 .bnav .vtab{font-size:10.5px}
+.pbox{position:fixed;inset:0;z-index:20;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:20px}.pcard{background:var(--paper);border-radius:14px;padding:16px;width:100%;max-width:360px;box-shadow:0 20px 50px -20px rgba(0,0,0,.5)}.pcard input{width:100%;box-sizing:border-box;padding:10px;border:var(--bd);border-radius:9px;background:var(--field);color:var(--ink);font:inherit}
 .hedit .pgrid{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}.pgrid input{width:100%;box-sizing:border-box}
 </style>
 </head>
@@ -1215,19 +1216,35 @@ function renderHold(){ const el=$('holdBody'); if(!el) return; const list=holdOf
     <div class="clg">${rows.map((x,k)=>`<span><i style="background:${CMPC[k%5]}"></i>${esc(x.h.code)} ${x.w.toFixed(0)}%</span>`).join('')}</div>
     ${warn.length?`<ul class="insight" style="margin-top:8px">${warn.map(w=>'<li>'+w+'</li>').join('')}</ul>`:''}
     <div class="ctl" style="align-items:center;margin:10px 0 0"><span class="small" style="white-space:nowrap">總投資（所有戶口，${cur}）</span><input id="holdTotal" type="number" step="any" inputmode="decimal" value="${TT||''}" placeholder="包埋 ISA、基金、現金投資"><button class="btn sec sm" id="holdTotalSave">儲存</button></div>
-    <div class="row" style="justify-content:flex-start;gap:6px;margin-top:10px"><button class="btn sm" id="holdCmp">比較持倉${rows.length>5?'（頭 5 隻）':''}</button></div>
+    <div class="row" style="justify-content:flex-start;gap:6px;margin-top:10px"><button class="btn sm" id="holdCmp">比較持倉${rows.length>5?'（頭 5 隻）':''}</button><button class="btn sec sm" id="holdExport">🔒 加密連結（換機用）</button></div>
     <div class="note">只計你喺度入嘅股票，唔包現金同其他戶口。價錢用 app 嘅報價（可能延遲 15 分鐘），以券商為準。</div></div>
     <div class="grid">${rows.map(card).join('')}</div>`; }
-function hashImport(){ const m=location.hash.match(/^#hold=(HK|US):(.+)$/); if(!m) return; const mk=m[1]; let n=0;
-  try{ const l=holdAll(); for(const part of decodeURIComponent(m[2]).split(';')){ const [c,q,k]=part.split(','); const code=CFG[mk].norm((c||'').trim()), qty=+q, cost=+k; if(!code||!(qty>0)||!(cost>0)) continue;
-      const h=l.find(x=>x.m===mk&&x.code===code); if(h) Object.assign(h,{qty,cost}); else l.push({m:mk,code,qty,cost,thesis:'',sell:'',notes:[],added:new Date().toISOString().slice(0,10)}); n++; }
-    setHold(l); }catch(e){}
-  try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){ location.hash=''; }
-  if(n){ market=mk; capital=capOf(market); document.querySelectorAll('.mtab').forEach(x=>x.classList.toggle('on',x.dataset.m===mk)); view='hold'; setView(); setTimeout(()=>toast('已匯入 '+n+' 隻持倉（只存喺呢部機）'),300); } }
+function applyHoldText(mk,text){ let n=0; const l=holdAll(); for(const part of String(text).split(';')){ const [c,q,k]=part.split(','); const code=CFG[mk].norm((c||'').trim()), qty=+q, cost=+k; if(!code||!(qty>0)||!(cost>0)) continue;
+    const h=l.find(x=>x.m===mk&&x.code===code); if(h) Object.assign(h,{qty,cost}); else l.push({m:mk,code,qty,cost,thesis:'',sell:'',notes:[],added:new Date().toISOString().slice(0,10)}); n++; }
+  setHold(l); return n; }
+function holdShow(mk,n){ market=mk; capital=capOf(market); document.querySelectorAll('.mtab').forEach(x=>x.classList.toggle('on',x.dataset.m===mk)); view='hold'; setView(); renderAll(); setTimeout(()=>toast('已匯入 '+n+' 隻持倉（只存喺呢部機）'),300); }
+/* 加密連結：AES-GCM，key 由密碼經 PBKDF2-SHA256（310,000 次）得出。冇密碼就解唔到，GitHub 同 server 都睇唔到內容。 */
+const b64u={enc:u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),dec:t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((t.length+3)%4)),c=>c.charCodeAt(0))};
+async function holdKey(pass,salt){ const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']); return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']); }
+async function holdEncrypt(text,pass){ const salt=crypto.getRandomValues(new Uint8Array(16)), iv=crypto.getRandomValues(new Uint8Array(12)); const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await holdKey(pass,salt),new TextEncoder().encode(text))); const out=new Uint8Array(28+ct.length); out.set(salt,0); out.set(iv,16); out.set(ct,28); return b64u.enc(out); }
+async function holdDecrypt(tok,pass){ const u=b64u.dec(tok); const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(16,28)},await holdKey(pass,u.slice(0,16)),u.slice(28)); return new TextDecoder().decode(pt); }
+function passBox(title,note,twice){ return new Promise(res=>{ const d=document.createElement('div'); d.className='pbox'; d.innerHTML=`<div class="pcard"><b>${esc(title)}</b><div class="small" style="margin:4px 0 10px">${note}</div><input type="password" id="pb1" placeholder="密碼" autocomplete="off">${twice?'<input type="password" id="pb2" placeholder="再打一次" autocomplete="off" style="margin-top:6px">':''}<div class="small" id="pbErr" style="color:var(--stop);min-height:18px;margin-top:4px"></div><div class="row" style="justify-content:flex-end;gap:6px"><button class="btn sec sm" id="pbNo">取消</button><button class="btn sm" id="pbOk">確定</button></div></div>`; document.body.appendChild(d); const i1=d.querySelector('#pb1'); i1.focus();
+  const done=v=>{ d.remove(); res(v); }; d.querySelector('#pbNo').onclick=()=>done(null);
+  const ok=()=>{ const v=i1.value; if(twice){ if(v.length<8){ d.querySelector('#pbErr').textContent='最少 8 個字'; return; } if(v!==d.querySelector('#pb2').value){ d.querySelector('#pbErr').textContent='兩次唔一樣'; return; } } if(!v) return; done({v,err:t=>{}}); };
+  d.querySelector('#pbOk').onclick=ok; d.addEventListener('keydown',e=>{ if(e.key==='Enter') ok(); if(e.key==='Escape') done(null); }); }); }
+async function hashImport(){ const m=location.hash.match(/^#hold=(?:(HK|US):(.+)|enc:([A-Za-z0-9_-]+))$/); if(!m) return; if(m[1]){ try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){} toast('唔加密嘅持倉連結已停用，請用 🔒 加密連結'); return; } const clear=()=>{ try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){ location.hash=''; } };
+  if(m[1]){ let n=0; try{ n=applyHoldText(m[1],decodeURIComponent(m[2])); }catch(e){} clear(); if(n) holdShow(m[1],n); return; }
+  const tok=m[3]; clear();
+  for(let tries=0;tries<5;tries++){ const r=await passBox('打密碼開持倉連結','呢條連結係加密咗嘅：冇密碼，連 GitHub 都睇唔到入面寫咩。'+(tries?'<br><b style="color:var(--stop)">密碼唔啱，再試。</b>':''),false); if(!r) return;
+    try{ const t=await holdDecrypt(tok,r.v); const mm=t.match(/^(HK|US):(.+)$/); if(!mm) throw 0; const n=applyHoldText(mm[1],mm[2]); holdShow(mm[1],n); return; }catch(e){} }
+  toast('試咗太多次，請重新開條連結'); }
+async function holdExport(){ const l=holdOf(market); if(!l.length){ toast('未有持倉'); return; } const r=await passBox('整一條加密連結','用嚟喺另一部機（例如手機）匯入持倉。密碼自己記住，唔好同條連結放埋一齊。',true); if(!r) return;
+  const tok=await holdEncrypt(market+':'+l.map(h=>[h.code,h.qty,h.cost].join(',')).join(';'),r.v); const url=location.origin+location.pathname+'#hold=enc:'+tok; copyText(url,'已複製加密連結（只包代號、股數、成本，唔包筆記）'); }
 function holdBind(){
   $('holdAdd').onclick=()=>{ const code=CFG[market].norm($('hCode').value.trim()), qty=+$('hQty').value, cost=+$('hCost').value; if(!code||!(qty>0)||!(cost>0)){ toast('要填代號、股數同平均成本'); return; } upsertHold({code,qty,cost,thesis:$('hWhy').value.trim()}); ['hCode','hQty','hCost','hWhy'].forEach(k=>$(k).value=''); renderHold(); toast('已加 '+code); };
   $('holdImport').onclick=()=>{ const l=parseHold($('holdPaste').value); if(!l.length){ toast('睇唔明：每行「代號 股數 平均成本」'); return; } l.forEach(upsertHold); $('holdPaste').value=''; renderHold(); toast('已匯入 '+l.length+' 隻'); };
   $('v-hold').addEventListener('click',ev=>{ const b=ev.target.closest('button'); if(!b) return;
+    if(b.id==='holdExport'){ holdExport(); return; }
     if(b.id==='holdTotalSave'){ const v=+$('holdTotal').value; LS.set('hold_total_'+market,v>0?v:0); renderHold(); toast(v>0?'已儲存總投資':'已清除總投資'); return; }
     if(b.id==='holdCmp'){ const codes=holdOf(market).map(h=>({h,v:(holdPrice(h)||{p:h.cost}).p*h.qty})).sort((a,c)=>c.v-a.v).map(x=>x.h.code).filter(c=>state[market].rows.find(r=>r.code===c)).slice(0,5); if(codes.length<2){ toast('要最少 2 隻喺掃描範圍嘅持倉先比較到'); return; } setCmp(market,codes); view='compare'; setView(); window.scrollTo({top:0}); return; }
     if(b.dataset.hedit){ holdOpen=holdOpen===b.dataset.hedit?null:b.dataset.hedit; renderHold(); return; }
