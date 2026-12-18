@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="theme-color" content="#14213d">
-<meta name="app-version" content="2026-12-18e">
+<meta name="app-version" content="2026-12-18f">
 <title>決策卡 · 港股 · 美股</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -222,9 +222,10 @@ b.up{color:var(--go)!important}b.dn{color:var(--stop)!important}
 </div>
 
 <div class="view" id="v-hold">
+  <div class="small" id="vaultLine" style="margin:12px 2px 0"></div>
   <div id="holdBody"></div>
   <div class="panel">
-    <b>加持倉</b><div class="muted">只存喺呢部機嘅瀏覽器，唔會上傳去 GitHub（個 repo 係公開嘅）。換機要再入一次。</div>
+    <b>加持倉</b><div class="muted">唔會上傳去 GitHub（個 repo 係公開嘅）。</div>
     <div class="pgrid" style="grid-template-columns:1fr 1fr 1fr"><label>代號<input id="hCode" placeholder="NVDA / 700" autocomplete="off"></label><label>股數<input id="hQty" type="number" step="any" inputmode="decimal"></label><label>平均成本 <span id="holdCcy"></span><input id="hCost" type="number" step="any" inputmode="decimal"></label></div>
     <div class="ctl"><input id="hWhy" placeholder="點解買（選填）"><button class="btn sm" id="holdAdd">加入</button></div>
     <details class="kid" style="margin-top:4px"><summary>一次過貼上</summary><div class="small">每行一隻：代號 股數 平均成本（之後可以加理由）。例如：<code>NVDA 8 163.13</code>。已經有嘅會更新股數同成本。</div><textarea id="holdPaste" rows="4" style="width:100%;margin-top:6px;padding:8px;border:var(--bd);border-radius:9px;background:var(--field);color:var(--ink);font:inherit"></textarea><button class="btn sm" id="holdImport" style="margin:6px 0 10px">匯入</button></details>
@@ -1172,7 +1173,14 @@ $('cmpFromWatch').onclick=()=>{ const w=watchOf(market).filter(c=>state[market].
 $('cmpFromTop').onclick=()=>{ const f=filter; filter='top'; const l=visibleRows().slice(0,3).map(r=>r.code); filter=f; if(!l.length){ toast('今日冇值得睇嘅股'); return; } setCmp(market,l); renderAll(); };
 document.addEventListener('click',ev=>{ const a=ev.target.closest('[data-cmp]'); if(a){ ev.preventDefault(); ev.stopPropagation(); toggleCmp(a.dataset.cmp); return; } const rm=ev.target.closest('[data-cmprm]'); if(rm){ setCmp(market,cmpOf(market).filter(c=>c!==rm.dataset.cmprm)); renderAll(); return; } const cp=ev.target.closest('[data-cp]'); if(cp){ cmpP=cp.dataset.cp; LS.set('cmpP',cmpP); renderCompare(); } },true);
 /* ---------- 持倉（只存喺你部機，唔會上 GitHub） ---------- */
-const HK_='holdings_v1'; const holdAll=()=>LS.get(HK_,[]), setHold=l=>LS.set(HK_,l), holdOf=m=>holdAll().filter(h=>h.m===m);
+const HK_='holdings_v1'; const holdAll=()=>LS.get(HK_,[]), setHold=l=>{ LS.set(HK_,l); vaultPush(); }, holdOf=m=>holdAll().filter(h=>h.m===m);
+/* vault：經 Cloudflare Worker（要登入）開嘅時候，持倉同步去 Cloudflare KV。GitHub Pages／本機就只存喺瀏覽器。 */
+const VAULT=!/(^|\.)github\.io$|^localhost$|^127\./.test(location.hostname); let vaultSt={on:false,email:'',at:'',err:''}, vaultT=null;
+const vaultData=()=>({holdings:holdAll(),totals:{HK:LS.get('hold_total_HK',0),US:LS.get('hold_total_US',0)}});
+function vaultPush(){ if(!VAULT||!vaultSt.on) return; clearTimeout(vaultT); vaultT=setTimeout(async()=>{ try{ const r=await fetch('/api/holdings',{method:'PUT',credentials:'same-origin',headers:{'content-type':'application/json','x-vault':'1'},body:JSON.stringify(vaultData())}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); vaultSt.at=j.at; vaultSt.err=''; }catch(e){ vaultSt.err='同步失敗：'+(e.message||e); } if(view==='hold') renderHold(); },700); }
+async function vaultPull(){ if(!VAULT) return; try{ const r=await fetch('/api/holdings',{credentials:'same-origin',cache:'no-store'}); if(!r.ok) throw new Error(r.status===401||r.status===403?'未登入或者冇權限':'HTTP '+r.status); const j=await r.json(); vaultSt={on:true,email:j.email||'',at:(j.data&&j.data.at)||'',err:''};
+    if(j.data&&Array.isArray(j.data.holdings)){ LS.set(HK_,j.data.holdings); const t=j.data.totals||{}; for(const m of ['HK','US']) LS.set('hold_total_'+m,+t[m]||0); } else if(holdAll().length) vaultPush();
+  }catch(e){ vaultSt={on:false,email:'',at:'',err:'連唔到 vault：'+(e.message||e)}; } renderAll(); }
 let holdOpen=null;
 const CAP=10, DEF_SELL='1. 上限：每隻股唔超過總投資 10%，超過就沽返落 10%。\n2. 理由：買入理由唔再成立就沽，賺蝕都一樣。\n3. 跌市：唔好因為價錢沽，先睇第 1、2 條。';
 const holdTotal=m=>+LS.get('hold_total_'+m,0)||0;
@@ -1183,7 +1191,7 @@ function holdPrice(h){ const r=state[h.m].rows.find(x=>x.code===h.code), q=(quot
   return null; }
 function parseHold(text){ const out=[]; for(const line of String(text||'').split(/\n|;/)){ const t=line.trim().split(/[\s,]+/); if(t.length<3) continue; const code=CFG[market].norm(t[0]); const qty=+t[1], cost=+String(t[2]).replace(/[$@]/g,''); if(!code||!(qty>0)||!(cost>0)) continue; out.push({code,qty,cost,thesis:t.slice(3).join(' ')}); } return out; }
 function upsertHold(o){ const l=holdAll(); const i=l.findIndex(h=>h.m===market&&h.code===o.code); if(i>=0) Object.assign(l[i],{qty:o.qty,cost:o.cost},o.thesis?{thesis:o.thesis}:{}); else l.push({m:market,code:o.code,qty:o.qty,cost:o.cost,thesis:o.thesis||'',sell:'',notes:[],added:new Date().toISOString().slice(0,10)}); setHold(l); }
-function renderHold(){ const el=$('holdBody'); if(!el) return; const list=holdOf(market), cur=ccy(), f0=n=>Number.isFinite(n)?cur+n.toLocaleString(undefined,{maximumFractionDigits:0}):'—', f2=n=>Number.isFinite(n)?cur+n.toFixed(2):'—';
+function renderHold(){ const el=$('holdBody'); if(!el) return; const vl=$('vaultLine'); if(vl) vl.innerHTML=VAULT?(vaultSt.on?`☁️ 已同步去你嘅私人 vault（${esc(vaultSt.email)}）${vaultSt.at?' · 最後儲存 '+esc(new Date(vaultSt.at).toLocaleString(LOC(),{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})):''}${vaultSt.err?' · <b style="color:var(--stop)">'+esc(vaultSt.err)+'</b>':''}`:`<b style="color:var(--stop)">${esc(vaultSt.err||'連緊 vault…')}</b>`):'🔒 只存喺呢部機。想登入後喺手機同電腦同步，用 vault 網址開（見 repo 嘅 vault/README.md）。'; const list=holdOf(market), cur=ccy(), f0=n=>Number.isFinite(n)?cur+n.toLocaleString(undefined,{maximumFractionDigits:0}):'—', f2=n=>Number.isFinite(n)?cur+n.toFixed(2):'—';
   $('holdCcy').textContent=cur;
   if(!list.length){ el.innerHTML=`<div class="panel muted">未有${market==='HK'?'港股':'美股'}持倉。喺上面加，或者撳「一次過貼上」。${holdOf(market==='HK'?'US':'HK').length?'<br>你有'+(market==='HK'?'美股':'港股')+'持倉，喺頂部切換市場就見到。':''}</div>`; return; }
   const rows=list.map(h=>{ const pr=holdPrice(h), val=pr?pr.p*h.qty:null, cost=h.cost*h.qty; return {h,pr,val,cost,pl:val!=null?val-cost:null,plp:val!=null?(val/cost-1)*100:null}; });
@@ -1245,7 +1253,7 @@ function holdBind(){
   $('holdImport').onclick=()=>{ const l=parseHold($('holdPaste').value); if(!l.length){ toast('睇唔明：每行「代號 股數 平均成本」'); return; } l.forEach(upsertHold); $('holdPaste').value=''; renderHold(); toast('已匯入 '+l.length+' 隻'); };
   $('v-hold').addEventListener('click',ev=>{ const b=ev.target.closest('button'); if(!b) return;
     if(b.id==='holdExport'){ holdExport(); return; }
-    if(b.id==='holdTotalSave'){ const v=+$('holdTotal').value; LS.set('hold_total_'+market,v>0?v:0); renderHold(); toast(v>0?'已儲存總投資':'已清除總投資'); return; }
+    if(b.id==='holdTotalSave'){ const v=+$('holdTotal').value; LS.set('hold_total_'+market,v>0?v:0); vaultPush(); renderHold(); toast(v>0?'已儲存總投資':'已清除總投資'); return; }
     if(b.id==='holdCmp'){ const codes=holdOf(market).map(h=>({h,v:(holdPrice(h)||{p:h.cost}).p*h.qty})).sort((a,c)=>c.v-a.v).map(x=>x.h.code).filter(c=>state[market].rows.find(r=>r.code===c)).slice(0,5); if(codes.length<2){ toast('要最少 2 隻喺掃描範圍嘅持倉先比較到'); return; } setCmp(market,codes); view='compare'; setView(); window.scrollTo({top:0}); return; }
     if(b.dataset.hedit){ holdOpen=holdOpen===b.dataset.hedit?null:b.dataset.hedit; renderHold(); return; }
     if(b.dataset.hdel){ if(!confirmDel(b)) return; setHold(holdAll().filter(h=>!(h.m===market&&h.code===b.dataset.hdel))); holdOpen=null; renderHold(); return; }
@@ -1305,6 +1313,7 @@ checkVersion(); document.addEventListener('visibilitychange',()=>{ if(!document.
 /* ---------- boot ---------- */
 holdBind();
 hashImport();
+vaultPull();
 renderAll();
 applyLang();
 (async()=>{ await scan(market); liveTimer=setInterval(live,3*60*1000); startFinnhub(); startFutu(); document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ live(); finnhubTick(); futuTick(); } }); })();
