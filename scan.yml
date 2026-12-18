@@ -27,5 +27,5 @@ jobs:
       - if: always()
         run: |
           git config user.name scanner; git config user.email scanner@users.noreply.github.com
-          git add signals_*.json quotes.json intraday.json state.json; git diff --cached --quiet || git commit -m "scan $(date +%F)"
+          git add signals_*.json hist_*.json quotes.json intraday.json state.json; git diff --cached --quiet || git commit -m "scan $(date +%F)"
           for i in 1 2 3 4 5; do git pull --rebase -X theirs && git push && break; sleep 10; done

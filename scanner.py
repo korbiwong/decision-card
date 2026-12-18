@@ -231,10 +231,43 @@ def index_trend(sym):
         return bool(c.iloc[-1] > s50.iloc[-1] and s50.iloc[-1] > s50.iloc[-11])
     except Exception: return None
 
+def write_hist(m, closes):
+    """「比較」頁用：每隻股過去約一年嘅日收市價，對齊同一個交易日曆，另外加埋大市指數做基準。"""
+    if not closes: return
+    def naive(ser):
+        ser = ser.copy(); ser.index = pd.to_datetime(ser.index)
+        if ser.index.tz is not None: ser.index = ser.index.tz_localize(None)
+        ser.index = ser.index.normalize(); return ser
+    closes = {k: naive(v) for k, v in closes.items()}
+    cnt = {}
+    for ser in closes.values():
+        for d in ser.index: cnt[d] = cnt.get(d, 0) + 1
+    need = max(1, len(closes) // 3)   # 起碼三分一股票有成交嘅日子先算交易日（避開個別股嘅怪日期）
+    cal = sorted(d for d, n in cnt.items() if n >= need)[-252:]
+    if len(cal) < 30: return
+    idx = pd.DatetimeIndex(cal)
+    def sig(x): return None if x is None or pd.isna(x) else float(f"{float(x):.5g}")
+    def align(ser):
+        ser = ser[~ser.index.duplicated(keep="last")]
+        first = ser.index.min()
+        out = ser.reindex(idx).ffill()
+        return [None if d < first else sig(v) for d, v in zip(idx, out)]
+    bsym, bname = ("^HSI", "恒指") if m == "HK" else ("^GSPC", "S&P 500")
+    bench = None
+    try:
+        b = yf.Ticker(bsym).history(period="13mo")["Close"].dropna()
+        b.index = pd.to_datetime(b.index)
+        if b.index.tz is not None: b.index = b.index.tz_localize(None)
+        b.index = b.index.normalize(); bench = {"sym": bsym, "name": bname, "c": align(b)}
+    except Exception as e: print("bench failed", e)
+    out = {"market": m, "dates": [str(d.date()) for d in idx], "bench": bench, "c": {k: align(v) for k, v in closes.items()}}
+    (ROOT / f"hist_{m}.json").write_text(json.dumps(out, separators=(",", ":")))
+    print("wrote hist", m, len(out["c"]), "stocks x", len(cal), "days")
+
 def run(m):
     codes = universe(m); print(m, "universe:", len(codes))
     tick = lambda c: f"{int(c):04d}.HK" if m == "HK" else c
-    tickers = [tick(c) for c in codes]; results = {}
+    tickers = [tick(c) for c in codes]; results = {}; closes = {}
     for i in range(0, len(tickers), 200):
         batch = tickers[i:i + 200]
         data = None
@@ -260,6 +293,7 @@ def run(m):
                 if a:
                     code = f"{int(t.split('.')[0]):04d}" if m == "HK" else t
                     a["code"] = code; a["name"] = codes.get(code, ""); results[code] = a
+                    closes[code] = df["Close"].dropna().tail(260)
             except Exception: pass
         print(f"{min(i+200, len(tickers))}/{len(tickers)} scanned, {len(results)} liquid")
     rows = list(results.values()); above = sum(1 for r in rows if r["aboveS20"]); p = above / len(rows) if rows else 0
@@ -276,6 +310,8 @@ def run(m):
            "indices": [{"sym": s, "name": n, **(index_line(s) or {})} for s, n in idx],
            "breadth": {"above20": above, "total": len(rows), "lamp": "🟢" if p >= .6 else "🔴" if p <= .4 else "🟡"}, "regime": {"indexUp": idx_up, "ok": bool(mkt_ok)}, "all": rows}
     (ROOT / f"signals_{m}.json").write_text(json.dumps(out, ensure_ascii=False))
+    try: write_hist(m, closes)
+    except Exception as e: print("hist failed", e)
     green = [r for r in rows if r["lamp"] == "🟢"]; print("wrote", m, len(rows), "stocks,", len(green), "green")
     return out, green
 
