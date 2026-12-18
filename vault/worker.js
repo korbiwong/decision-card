@@ -5,6 +5,7 @@
 // 要設：
 //   KV binding  VAULT            一個 KV namespace
 //   變數        ALLOWED_EMAILS   （選填）逗號分隔，例如 you@gmail.com；有設就只准呢啲 email
+//   Secret      ANTHROPIC_API_KEY（選填）有就 app 嘅 Claude 功能唔使喺瀏覽器貼 key
 
 const ORIGIN = 'https://korbiwong.github.io/decision-card';
 const MAX_BYTES = 200_000;
@@ -50,16 +51,28 @@ export default {
       return json({ error: 'method' }, 405);
     }
 
+    // Claude：用 Worker secret ANTHROPIC_API_KEY 代 app 叫 Anthropic（key 唔會落到瀏覽器）。只有登入咗嘅你用得。
+    if (url.pathname === '/api/claude') {
+      if (request.method !== 'POST' || request.headers.get('x-vault') !== '1') return json({ error: { type: 'bad_request', message: 'bad request' } }, 400);
+      if (!env.ANTHROPIC_API_KEY) return json({ error: { type: 'vault_config_error', message: 'ANTHROPIC_API_KEY secret 未設' } }, 500);
+      const body = await request.text();
+      if (body.length > 400_000) return json({ error: { type: 'bad_request', message: 'too large' } }, 413);
+      const h = { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': request.headers.get('anthropic-version') || '2023-06-01' };
+      const beta = request.headers.get('anthropic-beta'); if (beta) h['anthropic-beta'] = beta;
+      const up = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: h, body });
+      return new Response(up.body, { status: up.status, headers: { 'content-type': up.headers.get('content-type') || 'application/json', 'cache-control': 'no-store' } });
+    }
+
     // 持倉報價：app 傳持倉代號嚟（唔喺 GitHub 報價名單嗰啲，例如新上市），Worker 去 Yahoo 攞最近收市／延遲價。
     if (url.pathname === '/api/quote') {
       const m = url.searchParams.get('m') === 'HK' ? 'HK' : 'US', hist = url.searchParams.get('hist') === '1';
       const codes = [...new Set(String(url.searchParams.get('codes') || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean))].slice(0, hist ? 5 : 40);
-      const ok = m === 'HK' ? /^\d{1,5}$/ : /^[A-Z.\-]{1,6}$/;
+      const ok = c => /^\^[A-Z]{2,7}$/.test(c) || (m === 'HK' ? /^\d{1,5}$/ : /^[A-Z.\-]{1,6}$/).test(c);   // ^ 開頭 = 指數（^HSI、^GSPC）
       const q = {}, bars = {};
-      await Promise.all(codes.filter(c => ok.test(c)).map(async c => {
-        const sym = m === 'HK' ? String(parseInt(c, 10)).padStart(4, '0') + '.HK' : c;
+      await Promise.all(codes.filter(ok).map(async c => {
+        const sym = c.startsWith('^') ? c : m === 'HK' ? String(parseInt(c, 10)).padStart(4, '0') + '.HK' : c;
         try {
-          const r = await fetch('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(sym) + (hist ? '?range=1y&interval=1d' : '?range=5d&interval=1d'), { headers: { 'user-agent': 'Mozilla/5.0' }, cf: { cacheTtl: 300 } });
+          const r = await fetch('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(sym) + (hist ? '?range=1y&interval=1d' : '?range=5d&interval=1d'), { headers: { 'user-agent': 'Mozilla/5.0' }, cf: { cacheTtl: hist ? 600 : 60 } });
           if (!r.ok) return;
           const j = await r.json(), res = j && j.chart && j.chart.result && j.chart.result[0];
           if (!res) return;
