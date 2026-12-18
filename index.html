@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="theme-color" content="#14213d">
-<meta name="app-version" content="2026-12-18b">
+<meta name="app-version" content="2026-12-18c">
 <title>決策卡 · 港股 · 美股</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -176,6 +176,7 @@ table.rv th,table.rv td{padding:7px 6px}
 b.up{color:var(--go)!important}b.dn{color:var(--stop)!important}
 .hsum{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.hsum b{font-size:18px}
 .wbar{display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:12px;gap:2px}.wbar i{display:block;height:100%}
+.hnote.sell .pre,.hnote .pre{white-space:pre-line;display:inline-block;vertical-align:top;font-size:13px;font-weight:400;color:var(--ink);margin:0}.hwarn{margin-top:8px;background:var(--stops);color:var(--stop);border-radius:8px;padding:7px 10px;font-size:13px;font-weight:600}
 .hnote{font-size:13px;margin-top:6px;line-height:1.5}.hnote span{display:inline-block;font-size:11px;font-weight:700;color:var(--ink3);margin-right:6px}.hnote.sell span{color:var(--stop)}
 .hlog{margin-top:6px;border-left:2px solid var(--rule);padding-left:9px;font-size:12.5px;color:var(--ink2)}.hlog div{margin:3px 0}.hlog span{color:var(--ink3);margin-right:6px;font-variant-numeric:tabular-nums}
 .hedit{border-top:var(--bd);margin-top:10px;padding-top:8px}.hedit label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink2);margin-top:8px}.hedit textarea,.pgrid input:not([type=checkbox]){padding:8px;border:var(--bd);border-radius:9px;background:var(--field);color:var(--ink);font:inherit;min-width:0;resize:vertical}
@@ -1172,6 +1173,8 @@ document.addEventListener('click',ev=>{ const a=ev.target.closest('[data-cmp]');
 /* ---------- 持倉（只存喺你部機，唔會上 GitHub） ---------- */
 const HK_='holdings_v1'; const holdAll=()=>LS.get(HK_,[]), setHold=l=>LS.set(HK_,l), holdOf=m=>holdAll().filter(h=>h.m===m);
 let holdOpen=null;
+const CAP=10, DEF_SELL='1. 上限：每隻股唔超過總投資 10%，超過就沽返落 10%。\n2. 理由：買入理由唔再成立就沽，賺蝕都一樣。\n3. 跌市：唔好因為價錢沽，先睇第 1、2 條。';
+const holdTotal=m=>+LS.get('hold_total_'+m,0)||0;
 function holdPrice(h){ const r=state[h.m].rows.find(x=>x.code===h.code), q=(quotes[h.m]||{})[h.code];
   if(r) return {p:r.live?r.live.p:r.a.entry, chg:r.live?r.live.chg:r.a.chg, r, src:r.live?'報價':'收市'};
   if(q) return {p:q.p, chg:q.chg, r:null, src:'報價'};
@@ -1186,21 +1189,24 @@ function renderHold(){ const el=$('holdBody'); if(!el) return; const list=holdOf
   const tv=rows.reduce((s,x)=>s+(x.val??x.cost),0), tc=rows.reduce((s,x)=>s+x.cost,0), tpl=rows.filter(x=>x.pl!=null).reduce((s,x)=>s+x.pl,0), today=rows.reduce((s,x)=>s+(x.pr&&Number.isFinite(x.pr.chg)?x.val-x.val/(1+x.pr.chg/100):0),0);
   rows.forEach(x=>x.w=(x.val??x.cost)/tv*100); rows.sort((a,b)=>b.w-a.w);
   const top=rows[0], missing=rows.filter(x=>!x.pr);
-  const warn=[]; if(top&&top.w>=35) warn.push(`<b>${esc(top.h.code)}</b> 佔咗呢度 ${top.w.toFixed(0)}%。一隻股跌 30%，成個組合就跌約 ${(top.w*0.3).toFixed(0)}%。你有冇預先寫低單一股票上限？`);
+  const TT=holdTotal(market); rows.forEach(x=>{ x.wt=TT>0?(x.val??x.cost)/TT*100:null; x.over=x.wt!=null&&x.wt>CAP; x.cut=x.over&&x.pr?Math.ceil(((x.val)-TT*CAP/100)/x.pr.p):null; });
+  const warn=[]; if(!(TT>0)) warn.push(`未入「總投資」（下面）。上限係總投資嘅 ${CAP}%，冇呢個數就計唔到有冇超標。`);
+  else { const ov=rows.filter(x=>x.over); warn.push(ov.length?ov.map(x=>`<b style="color:var(--stop)">${esc(x.h.code)} 超過上限</b>：佔總投資 ${x.wt.toFixed(1)}%（上限 ${CAP}%）${x.cut!=null?'，要沽約 '+x.cut+' 股先返到 '+CAP+'%':''}。`).join('<br>'):`全部都喺上限（每隻 ${CAP}% 總投資）之內。最大係 ${esc(top.h.code)}，佔 ${top.wt.toFixed(1)}%。`); }
   if(rows.length>=2) warn.push(`全部 ${rows.length} 隻都係${market==='HK'?'港股（港元掛美元）':'美股（美元）'}。要睇佢哋會唔會一齊跌，撳下面「比較持倉」。`);
   if(missing.length) warn.push(`${missing.map(x=>esc(x.h.code)).join('、')} 唔喺掃描範圍，冇自動報價：喺佢張卡撳「改」入手動現價。`);
   const card=x=>{ const h=x.h, pr=x.pr, a=pr&&pr.r?pr.r.a:null, l=pr&&pr.r?SL(pr.r):null, open=holdOpen===h.code;
     return `<div class="card hcard ${l?lampCls(l.lamp):''}">
-      <div class="row"><div class="stock"${pr&&pr.r?` data-open="${esc(h.code)}"`:''}>${esc(h.code)} ${esc(CFG[market].names[h.code]||(pr&&pr.r&&pr.r.name)||'')}<small>${h.qty} 股 · 平均成本 ${f2(h.cost)} · 佔 ${x.w.toFixed(0)}%</small></div>${l?`<div class="lamp"><div class="e">${l.lamp}</div><div class="w">${esc(l.word)}</div></div>`:''}</div>
+      <div class="row"><div class="stock"${pr&&pr.r?` data-open="${esc(h.code)}"`:''}>${esc(h.code)} ${esc(CFG[market].names[h.code]||(pr&&pr.r&&pr.r.name)||'')}<small>${h.qty} 股 · 平均成本 ${f2(h.cost)} · ${x.wt!=null?'佔總投資 '+x.wt.toFixed(1)+'%':'佔呢度 '+x.w.toFixed(0)+'%'}</small></div>${l?`<div class="lamp"><div class="e">${l.lamp}</div><div class="w">${esc(l.word)}</div></div>`:''}</div>
       <div class="hnums"><div><span>現價</span><b>${pr?f2(pr.p):'—'}</b><small>${pr?esc(pr.src)+(Number.isFinite(pr.chg)?' · '+pct(pr.chg):''):'冇報價'}</small></div><div><span>市值</span><b>${f0(x.val)}</b><small>成本 ${f0(x.cost)}</small></div><div><span>賺蝕</span><b class="${x.pl>=0?'up':'dn'}">${x.pl==null?'—':(x.pl>=0?'+':'−')+f0(Math.abs(x.pl)).replace(cur,cur)}</b><small>${x.plp==null?'':pct(x.plp)}</small></div></div>
       ${a?`<div class="small" style="margin-top:6px">止蝕參考 ${money(a.stop)}${pr.p<a.stop?' <b style="color:var(--stop)">（已經跌穿）</b>':''} · 中線 ${a.tf.mid} · 長線 ${a.tf.long}</div>`:''}
-      ${h.thesis?`<div class="hnote"><span>點解買</span>${esc(h.thesis)}</div>`:''}${h.sell?`<div class="hnote sell"><span>幾時賣</span>${esc(h.sell)}</div>`:''}
+      ${x.over?`<div class="hwarn">超過上限：佔總投資 ${x.wt.toFixed(1)}%，上限 ${CAP}%。${x.cut!=null?'按第 1 條，沽約 '+x.cut+' 股返到 '+CAP+'%。':''}</div>`:''}
+      ${h.thesis?`<div class="hnote"><span>點解買</span>${esc(h.thesis)}</div>`:`<div class="hnote"><span>點解買</span><i class="small">未寫。只有你答到：撳「筆記 / 改」寫低。第 2 條要靠佢。</i></div>`}<div class="hnote sell"><span>幾時賣${h.sell?'':'（預設）'}</span><span class="pre">${esc(h.sell||DEF_SELL)}</span></div>
       ${(h.notes||[]).length?`<div class="hlog">${h.notes.slice().reverse().slice(0,open?99:2).map(n=>`<div><span>${esc(n.d)}</span>${esc(n.t)}</div>`).join('')}${!open&&h.notes.length>2?`<div class="small">仲有 ${h.notes.length-2} 條，撳「筆記」睇晒</div>`:''}</div>`:''}
       <div class="acts" style="margin-top:8px"><button class="btn sec" data-hedit="${esc(h.code)}">${open?'收起':'筆記 / 改'}</button><button class="btn sec" data-cmp="${esc(h.code)}">${cmpOf(market).includes(h.code)?'✓ 比較緊':'＋ 比較'}</button></div>
       ${open?`<div class="hedit">
         <label>新增筆記（會記低日期）<textarea data-hk="note" rows="2" placeholder="例如：業績前，唔加倉；跌穿 50 日線再諗"></textarea></label><button class="btn sm" data-hsave="note" data-code="${esc(h.code)}">加筆記</button>
         <label>點解買（投資理由）<textarea data-hk="thesis" rows="2">${esc(h.thesis||'')}</textarea></label>
-        <label>幾時賣（預先寫低，跌嘅時候返嚟睇）<textarea data-hk="sell" rows="2" placeholder="例如：理由唔成立、或者佔組合超過 30% 就減">${esc(h.sell||'')}</textarea></label>
+        <label>幾時賣（預先寫低，跌嘅時候返嚟睇）<textarea data-hk="sell" rows="2" >${esc(h.sell||DEF_SELL)}</textarea></label>
         <div class="pgrid"><label>股數<input type="number" data-hk="qty" value="${h.qty}" step="any" inputmode="decimal"></label><label>平均成本<input type="number" data-hk="cost" value="${h.cost}" step="any" inputmode="decimal"></label>${pr&&pr.r?'':`<label>手動現價<input type="number" data-hk="px" value="${Number.isFinite(h.px)?h.px:''}" step="any" inputmode="decimal"></label>`}</div>
         <div class="row" style="justify-content:flex-start;gap:6px"><button class="btn sm" data-hsave="all" data-code="${esc(h.code)}">儲存</button><button class="btn sec sm" data-hdel="${esc(h.code)}">刪除呢隻</button></div></div>`:''}
     </div>`; };
@@ -1208,6 +1214,7 @@ function renderHold(){ const el=$('holdBody'); if(!el) return; const list=holdOf
     <div class="wbar">${rows.map((x,k)=>`<i style="width:${x.w}%;background:${CMPC[k%5]}" title="${esc(x.h.code)} ${x.w.toFixed(0)}%"></i>`).join('')}</div>
     <div class="clg">${rows.map((x,k)=>`<span><i style="background:${CMPC[k%5]}"></i>${esc(x.h.code)} ${x.w.toFixed(0)}%</span>`).join('')}</div>
     ${warn.length?`<ul class="insight" style="margin-top:8px">${warn.map(w=>'<li>'+w+'</li>').join('')}</ul>`:''}
+    <div class="ctl" style="align-items:center;margin:10px 0 0"><span class="small" style="white-space:nowrap">總投資（所有戶口，${cur}）</span><input id="holdTotal" type="number" step="any" inputmode="decimal" value="${TT||''}" placeholder="包埋 ISA、基金、現金投資"><button class="btn sec sm" id="holdTotalSave">儲存</button></div>
     <div class="row" style="justify-content:flex-start;gap:6px;margin-top:10px"><button class="btn sm" id="holdCmp">比較持倉${rows.length>5?'（頭 5 隻）':''}</button></div>
     <div class="note">只計你喺度入嘅股票，唔包現金同其他戶口。價錢用 app 嘅報價（可能延遲 15 分鐘），以券商為準。</div></div>
     <div class="grid">${rows.map(card).join('')}</div>`; }
@@ -1215,12 +1222,13 @@ function holdBind(){
   $('holdAdd').onclick=()=>{ const code=CFG[market].norm($('hCode').value.trim()), qty=+$('hQty').value, cost=+$('hCost').value; if(!code||!(qty>0)||!(cost>0)){ toast('要填代號、股數同平均成本'); return; } upsertHold({code,qty,cost,thesis:$('hWhy').value.trim()}); ['hCode','hQty','hCost','hWhy'].forEach(k=>$(k).value=''); renderHold(); toast('已加 '+code); };
   $('holdImport').onclick=()=>{ const l=parseHold($('holdPaste').value); if(!l.length){ toast('睇唔明：每行「代號 股數 平均成本」'); return; } l.forEach(upsertHold); $('holdPaste').value=''; renderHold(); toast('已匯入 '+l.length+' 隻'); };
   $('v-hold').addEventListener('click',ev=>{ const b=ev.target.closest('button'); if(!b) return;
+    if(b.id==='holdTotalSave'){ const v=+$('holdTotal').value; LS.set('hold_total_'+market,v>0?v:0); renderHold(); toast(v>0?'已儲存總投資':'已清除總投資'); return; }
     if(b.id==='holdCmp'){ const codes=holdOf(market).map(h=>({h,v:(holdPrice(h)||{p:h.cost}).p*h.qty})).sort((a,c)=>c.v-a.v).map(x=>x.h.code).filter(c=>state[market].rows.find(r=>r.code===c)).slice(0,5); if(codes.length<2){ toast('要最少 2 隻喺掃描範圍嘅持倉先比較到'); return; } setCmp(market,codes); view='compare'; setView(); window.scrollTo({top:0}); return; }
     if(b.dataset.hedit){ holdOpen=holdOpen===b.dataset.hedit?null:b.dataset.hedit; renderHold(); return; }
     if(b.dataset.hdel){ if(!confirmDel(b)) return; setHold(holdAll().filter(h=>!(h.m===market&&h.code===b.dataset.hdel))); holdOpen=null; renderHold(); return; }
     if(b.dataset.hsave){ const box=b.closest('.hedit'), l=holdAll(), h=l.find(x=>x.m===market&&x.code===b.dataset.code); if(!h) return; const g=k=>{ const e=box.querySelector('[data-hk="'+k+'"]'); return e?e.value.trim():''; };
       if(b.dataset.hsave==='note'){ const t=g('note'); if(!t) return; (h.notes=h.notes||[]).push({d:new Date().toISOString().slice(0,10),t}); }
-      else { h.thesis=g('thesis'); h.sell=g('sell'); const q=+g('qty'), c=+g('cost'); if(q>0) h.qty=q; if(c>0) h.cost=c; const px=g('px'); if(px!==''){ h.px=+px; h.pxAt=new Date().toISOString().slice(5,10).replace('-','/'); } else if(box.querySelector('[data-hk="px"]')){ delete h.px; } holdOpen=null; toast('已儲存'); }
+      else { h.thesis=g('thesis'); h.sell=g('sell')===DEF_SELL.trim()?'':g('sell'); const q=+g('qty'), c=+g('cost'); if(q>0) h.qty=q; if(c>0) h.cost=c; const px=g('px'); if(px!==''){ h.px=+px; h.pxAt=new Date().toISOString().slice(5,10).replace('-','/'); } else if(box.querySelector('[data-hk="px"]')){ delete h.px; } holdOpen=null; toast('已儲存'); }
       setHold(l); renderHold(); } }); }
 function confirmDel(b){ if(b.dataset.armed){ return true; } b.dataset.armed='1'; b.textContent='再撳一次確認刪除'; setTimeout(()=>{ if(b.isConnected){ delete b.dataset.armed; b.textContent='刪除呢隻'; } },4000); return false; }
 function setView(){ document.querySelectorAll('.vtab').forEach(t=>t.classList.toggle('on',t.dataset.v===view)); ['cards','hold','compare','summary','log','review'].forEach(v=>$('v-'+v).classList.toggle('on',v===view)); if(view==='compare') renderCompare(); if(view==='hold') renderHold(); }
