@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="theme-color" content="#14213d">
-<meta name="app-version" content="2026-12-18i">
+<meta name="app-version" content="2026-12-18j">
 <title>決策卡 · 港股 · 美股</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -756,7 +756,8 @@ let chatCode=null, chatBusy=false;
 const chatKey=()=>'chat_'+market+'_'+(chatCode||'_market');
 function chatCtx(){ const rows=state[market].rows, P_=PROF[prof];
   const prof_=`用戶風險取向：${P_.name}（${P_.desc}）本金 ${ccy()}${capital}。`;
-  if(chatCode){ const r=rows.find(x=>x.code===chatCode); if(!r) return prof_;
+  if(chatCode){ const r=rows.find(x=>x.code===chatCode); if(!r){ const h=holdOf(market).find(x=>x.code===chatCode), q=hq[market][chatCode]||(quotes[market]||{})[chatCode], b=hqBars[market][chatCode];
+      return prof_+`\n${chatCode} 唔喺系統掃描名單（新上市或者成交唔夠），冇規則引擎嘅燈號、買入區、止蝕。${q?'現價 '+money(q.p)+'（今日 '+pct(q.chg)+'）。':''}${b?'有 '+b.length+' 個交易日數據，由 '+b[0].d+' 起，期內 '+money(b[0].c)+' → '+money(b[b.length-1].c)+'。':''}${h?'用戶持有 '+h.qty+' 股，平均成本 '+money(h.cost)+'。':''}${coiOf(market,chatCode)?'\n'+COI_RULE:''}`; }
     const hz=['day','short','mid','long'].map(h=>{ const pl=plan(r,h); if(!pl) return `${HZ[h].name}：冇數據`; const pr=probFor(r,pl,h);
       return `${HZ[h].name}（${HZ[h].hold}）：${pl.lamp} ${pl.word}；${pl.why}｜買入區 ${pl.zone?money(pl.zone[0])+'–'+money(pl.zone[1]):'冇'}｜止蝕 ${money(pl.stop)}（−${fx1(pl.riskP)}%）｜${pl.t1!=null?'T1 '+money(pl.t1)+'，T2 '+money(pl.t2)+'，R:R '+fx1(pl.rr):'冇固定目標'}${pr?`｜模擬（假設冇方向優勢）：賺錢 ${Math.round(pr.win*100)}%、蝕錢 ${Math.round(pr.lose*100)}%、平均 ${pct(pr.ev)}`:''}${pl.fit===false?'｜唔啱用戶取向：'+pl.fitWhy.join('；'):''}`; }).join('\n');
     const mine=LS.get(RK,[]).filter(e=>e.code===r.code&&(e.m||'HK')===market).map(e=>`真實：${e.qty} 股 @ ${money(e.buy)}${e.sell!=null?' 已賣 '+money(e.sell):' 持有中'}`).join('；');
@@ -915,7 +916,7 @@ window.showEvidence=showEvidence;function showEvidence(el,sm){ const src=e=>e&&e
    <div class="small" style="margin-top:8px">新聞 ${sm.newsLamp||'⚪'} · 所有價位嚟自規則引擎，Claude 只負責解釋。</div></div>`; }
 async function genSummary(r,el,h){ el.style.display='block'; el.innerHTML='<div class="muted">搵緊新聞同寫緊論據…（30–60 秒）</div>'; await askJSON(el,evidencePrompt(r,h),sm=>showEvidence(el,sm),true); }
 function newsPromptS(r){ return `${RULES}\n用 web_search 搵 ${r.name}（${r.code}）最近兩星期嘅新聞（最多 3 次搜尋）。讀者完全唔識股票。逐條判斷對股價利好、利淡定中性，用日常用語解釋「呢單新聞代表咩」同「點解會令股價升或跌」，唔好用術語。每條仲要講：影響係短期（幾日至幾星期）定長期、會影響邊個財務數字（收入／利潤率／現金流／估值）、市場而家假設咗啲乜。items 由最重要排到最唔重要。再講一句「邊樣嘢發生會令市場改變睇法」。附標題同網址。唔好作新聞。最後畀新手一句「聽完新聞，應該點諗」。只回覆 JSON，冇 fence：{"overall":"30字內","overallLamp":"🟢|🟡|🔴","advice":"40字內，淺白","flip":"邊樣嘢會改變市場反應，40字內","items":[{"title":"","url":"","date":"","verdict":"利好|利淡|中性","meaning":"呢單新聞代表咩，30字內","reason":"點解會令股價升或跌，30字內","horizon":"短期|長期","metric":"受影響嘅財務數字，15字內","assume":"市場假設咗乜，25字內"}]}`; }
-async function newsFor(r,el){ el.innerHTML='<div class="muted">搵緊新聞…（20–40 秒）</div>'; await askJSON(el,newsPromptS(r),res=>{ const items=res.items||[]; el.innerHTML=`<div class="sum">${esc(res.overallLamp||'')} ${esc(res.overall)}</div>${res.advice?'<div class="kid">🧒 '+esc(res.advice)+'</div>':''}${res.flip?'<div class="small">🔄 會改變睇法：'+esc(res.flip)+'</div>':''}`+(items.length?items.map(n=>{const cls=n.verdict==='利好'?'good':n.verdict==='利淡'?'bad':'';return `<div class="news"><span class="v ${cls}">${esc(n.verdict||'—')}</span> ${esc(n.title)}<br>${n.meaning?'👉 '+esc(n.meaning)+'<br>':''}<span class="muted">${esc(n.reason||'')}</span>${n.horizon||n.metric?`<br><span class="small">${esc([n.horizon,n.metric].filter(Boolean).join(' · '))}${n.assume?' · 市場假設：'+esc(n.assume):''}</span>`:''} ${n.url?`<a href="${esc(n.url)}" target="_blank" rel="noopener">來源</a>`:''} <span class="small">${esc(n.date||'')}</span></div>`}).join(''):'<div class="muted">搵唔到相關新聞。</div>'); },true); }
+async function newsFor(r,el,prompt){ el.innerHTML='<div class="muted">搵緊新聞…（20–40 秒）</div>'; await askJSON(el,prompt||newsPromptS(r),res=>{ const items=res.items||[]; el.innerHTML=`<div class="sum">${esc(res.overallLamp||'')} ${esc(res.overall)}</div>${res.advice?'<div class="kid">🧒 '+esc(res.advice)+'</div>':''}${res.flip?'<div class="small">🔄 會改變睇法：'+esc(res.flip)+'</div>':''}`+(items.length?items.map(n=>{const cls=n.verdict==='利好'?'good':n.verdict==='利淡'?'bad':'';return `<div class="news"><span class="v ${cls}">${esc(n.verdict||'—')}</span> ${esc(n.title)}<br>${n.meaning?'👉 '+esc(n.meaning)+'<br>':''}<span class="muted">${esc(n.reason||'')}</span>${n.horizon||n.metric?`<br><span class="small">${esc([n.horizon,n.metric].filter(Boolean).join(' · '))}${n.assume?' · 市場假設：'+esc(n.assume):''}</span>`:''} ${n.url?`<a href="${esc(n.url)}" target="_blank" rel="noopener">來源</a>`:''} <span class="small">${esc(n.date||'')}</span></div>`}).join(''):'<div class="muted">搵唔到相關新聞。</div>'); },true); }
 document.addEventListener('click',async ev=>{
   const b=ev.target.closest('button'); if(!b) return; const rows=state[market].rows;
   if(b.dataset.council!=null){ const i=+b.dataset.council,r=rows[i],el=sink('council',r); if(el.style.display==='block'){el.style.display='none';return} el.style.display='block'; el.innerHTML='<div class="muted">開緊會…（10–40 秒）</div>'; askJSON(el,councilPrompt(r),res=>showCouncil(el,res)); }
@@ -1194,6 +1195,24 @@ async function holdQuoteTick(){ if(!VAULT||hqBusy||document.hidden) return; hqBu
     if(n) renderAll();
   }catch(e){ /* 下次再試 */ }
   hqBusy=false; }
+/* 利益衝突：Claude 由 Anthropic 開發，ANT 就係 Anthropic。呢類股只列數據同正反論點，唔畀買賣建議。 */
+const COI={US:{ANT:'Anthropic'}}, coiOf=(m,c)=>(COI[m]||{})[c]||null;
+const COI_RULE='重要：你（Claude）由 Anthropic 開發，呢隻股就係 Anthropic，有利益衝突。唔好畀任何買／唔買／賣／持有建議或者燈號，唔好話佢值唔值得買。只可以列事實、數字同正反兩面論點，每點附來源，叫用戶自己判斷同參考獨立來源。';
+function heldNewsPrompt(m,c){ const nm=coiOf(m,c); return newsPromptS({code:c,name:nm||c})+(nm?'\n'+COI_RULE+' overallLamp 一律用 ⚪；overall 只總結新聞講咩；advice 改為一條用戶要自己諗清楚嘅問題。':''); }
+function heldFundPrompt(m,c){ const nm=coiOf(m,c), b=hqBars[m][c], q=hq[m][c];
+  return `用香港口語廣東話（嘅／喺／唔係／畀），短句，技術詞保留英文。讀者完全唔識股票。
+用 web_search（最多 5 次）查${m==='HK'?'港股':'美股'} ${c}${nm?'（'+nm+'）':''} 嘅基本面同估值：公司做咩、幾時上市同招股價、最近收入同增長、有冇賺錢、市值、估值倍數（例如 P/S、P/E；如果蝕錢就講 P/S）、同類公司比較、禁售期幾時完、分析員講法。只用搵到嘅資料，每個數字附來源網址同日期；搵唔到就寫「搵唔到」，唔好估。
+App 自己計咗：現價 ${q?q.p:'未知'}${b?'；有 '+b.length+' 個交易日數據，由 '+b[0].d+' 收市 '+b[0].c+' 到而家':''}。估值用呢個現價計。
+${nm?COI_RULE:'唔好畀買賣建議，只列事實同正反論點。'}
+只回覆 JSON，冇 fence：{"what":"公司做咩，40字內","listed":"上市日期、招股價，30字內","facts":[{"k":"項目","v":"數字","note":"一句解釋，20字內","date":"","url":""}],"valuation":[{"k":"估值指標","v":"","vs":"同類／大市比較，25字內","url":""}],"bull":[{"point":"正面論點，30字內","url":""}],"bear":[{"point":"負面論點／風險，30字內","url":""}],"unknowns":["仲未知、要留意嘅嘢，25字內"],"questions":["買之前你要自己答嘅問題，25字內"]}`; }
+function showFund(el,f){ const L=a=>(a||[]).map(x=>'<li>'+esc(x.point||x)+(x.url?` <a href="${esc(x.url)}" target="_blank" rel="noopener">來源</a>`:'')+'</li>').join('')||'<li>冇</li>';
+  const T=(a,cols)=>(a||[]).length?`<table class="ctbl" style="width:100%">${a.map(x=>`<tr><td>${esc(x.k||'')}</td><td style="text-align:right"><b>${esc(x.v||'')}</b>${cols.map(k=>x[k]?'<div class="small">'+esc(x[k])+'</div>':'').join('')}${x.url?` <a class="small" href="${esc(x.url)}" target="_blank" rel="noopener">來源</a>`:''}</td></tr>`).join('')}</table>`:'<div class="muted">搵唔到。</div>';
+  el.innerHTML=`<div class="plan">${f.what?'<h4>🏢 公司做咩</h4>'+esc(f.what):''}${f.listed?'<h4>📅 上市</h4>'+esc(f.listed):''}<h4>📊 基本面</h4>${T(f.facts,['note','date'])}<h4>💲 估值</h4>${T(f.valuation,['vs'])}<h4>👍 正面論點</h4><ul>${L(f.bull)}</ul><h4>👎 負面論點／風險</h4><ul>${L(f.bear)}</ul>${(f.unknowns||[]).length?'<h4>❓ 仲未知</h4><ul>'+L(f.unknowns)+'</ul>':''}${(f.questions||[]).length?'<h4>🤔 買之前問自己</h4><ul>'+L(f.questions)+'</ul>':''}<div class="small" style="margin-top:8px">由 Claude 用網上搜尋整理，數字以來源為準，可能過時或者有錯。</div></div>`; }
+document.addEventListener('click',ev=>{ const b=ev.target.closest('#detail [data-hnews],#detail [data-hfund],#detail [data-hchat]'); if(!b||!dCode) return; ev.preventDefault(); const m=market, c=dCode, r={code:c,name:coiOf(m,c)||c};
+  if(b.dataset.hchat!=null){ openChat(c); return; }
+  const kind=b.dataset.hnews!=null?'news':'fund', el=sink(kind,r); if(el.style.display==='block'&&el.innerHTML){ el.style.display='none'; return; } el.style.display='block';
+  if(kind==='news'){ el.innerHTML='<div class="muted">搵緊新聞…（20–40 秒）</div>'; newsFor(r,el,heldNewsPrompt(m,c)); }
+  else { el.innerHTML='<div class="muted">搵緊基本面同估值…（30–60 秒）</div>'; askJSON(el,heldFundPrompt(m,c),f=>showFund(el,f),true); } });
 /* 唔喺掃描名單嘅持倉（例如新上市）：經 vault Worker 攞 1 年日線，即場計走勢、均線同風險。 */
 const hqBars={HK:{},US:{}};
 async function heldBars(m,code){ if(hqBars[m][code]) return hqBars[m][code]; if(!VAULT) return null;
@@ -1223,7 +1242,16 @@ async function heldDetail(code,body){ const m=market, h=holdOf(m).find(x=>x.code
   html+=`<table class="ctbl" style="margin-top:10px;width:100%"><tbody>${row('期內回報（'+n+' 個交易日）',sg((last/c[0]-1)*100))}${row('52 週高位 / 低位',f2(hi)+' / '+f2(lo))}${row('離高位',sg((p/hi-1)*100))}${row('對 50 日線',s50?sg((p/s50-1)*100):'數據未夠')}${row('對 200 日線',s200?sg((p/s200-1)*100):'數據未夠（上市未夠 200 日）')}${row('年化波幅',vol.toFixed(0)+'%')}${row('最大跌幅（由高位計）',sg(mdd))}</tbody></table>`;
   if(a) html+=`<div class="why" style="margin-top:10px"><b>系統規則點睇（短線 ${a.lamp} ${esc(a.word)}；中線 ${a.tf.mid}；長線 ${a.tf.long}）</b> ${esc(a.why)}</div>`;
   else html+=`<div class="panel muted" style="margin-top:10px">上市日子太短（少過 30 日），系統規則未計到燈號。</div>`;
-  html+=`<div class="small" style="margin-top:8px">只係價格走勢，冇計基本面。新股上市初期上落通常特別大，數據少，均線同燈號參考價值都低啲。</div></div>`;
+  const ma=k=>n>=k?sma(c,k):null, lo10=Math.min(...bars.slice(-10).map(b=>b.l??b.c)), hi20=Math.max(...bars.slice(-20).map(b=>b.h??b.c)), vv=bars.map(b=>b.v||0), v5=vv.slice(-5).reduce((s,x)=>s+x,0)/Math.min(5,n), vP=n>10?vv.slice(0,-5).reduce((s,x)=>s+x,0)/(n-5):null;
+  let g=0,l=0; if(n>15) for(let i=n-14;i<n;i++){ const d=c[i]-c[i-1]; if(d>0) g+=d; else l-=d; } const rsi=n>15?(l?100-100/(1+g/l):100):null;
+  const kv=(k,v)=>`<div>${k}<b>${v}</b></div>`;
+  html+=`<h4 style="margin:14px 0 6px">📐 技術數據（用得幾多日就計幾多）</h4><div class="kv">${kv('上市／有數據',n+' 個交易日')}${kv('由第一日收市計',sg((p/c[0]-1)*100))}${kv('5 日線',ma(5)?f2(ma(5))+' '+sg((p/ma(5)-1)*100):'—')}${kv('10 日線',ma(10)?f2(ma(10))+' '+sg((p/ma(10)-1)*100):'—')}${kv('20 日線',ma(20)?f2(ma(20))+' '+sg((p/ma(20)-1)*100):'—')}${kv('10 日低位（近支持）',f2(lo10)+' '+sg((lo10/p-1)*100))}${kv('20 日高位（近阻力）',f2(hi20)+' '+sg((hi20/p-1)*100))}${kv('RSI 14（70 以上偏熱）',rsi!=null?rsi.toFixed(0):'—')}${kv('成交（近 5 日對之前）',vP?(v5/vP).toFixed(2)+' 倍':'—')}</div>`;
+  html+=`<div class="small" style="margin-top:8px">只係價格走勢。新股上市初期上落通常特別大，數據少，均線同燈號參考價值都低啲，所以下面要睇埋基本面、估值同新聞。</div>`;
+  const nm=coiOf(m,code), r={code,name:nm||code};
+  if(nm) html+=`<div class="panel" style="margin-top:12px;border-left:3px solid var(--wait)"><b>⚠️ 利益衝突</b><div class="small">Claude 由 ${esc(nm)} 開發，而 ${esc(code)} 就係 ${esc(nm)}。所以呢頁只列數據、新聞同正反論點，Claude 唔會話你值唔值得買。請你自己判斷，最好再睇獨立來源。</div></div>`;
+  html+=`<h4 style="margin:14px 0 6px">🧰 功能</h4><div class="acts" style="flex-wrap:wrap"><button class="btn" data-hfund="1" style="flex:1 1 45%">🏢 基本面同估值</button><button class="btn sec" data-hnews="1" style="flex:1 1 45%">📰 新聞分析</button><button class="btn sec" data-hchat="1" style="flex:1 1 45%">💬 同 Claude 傾</button><button class="btn sec" data-cmp="${esc(code)}" style="flex:1 1 45%">${cmpOf(m).includes(code)?'✓ 比較緊':'＋ 加入比較'}</button></div>
+    <div class="sumbox" ${panelAttr('fund',r)}>${panelHtml('fund',r)}</div><div class="newsbox" ${panelAttr('news',r)}>${panelHtml('news',r)}</div>
+    <div class="small" style="margin-top:10px">練習同紀錄工具，唔係投資建議。</div></div>`;
   body.innerHTML=html; }
 /* 比較：唔喺掃描名單嘅持倉，用 Worker 攞嘅日線砌一個「代用」row（燈號、均線、52 週高位、RSI 等即場計）。 */
 async function heldCmpRows(m,codes){ const out={}; for(const c of codes){ let bars=null; try{ bars=await heldBars(m,c); }catch(e){} if(!bars||bars.length<5) continue;
