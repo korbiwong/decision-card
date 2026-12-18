@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="theme-color" content="#14213d">
-<meta name="app-version" content="2026-12-18h">
+<meta name="app-version" content="2026-12-18i">
 <title>決策卡 · 港股 · 美股</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -441,7 +441,7 @@ async function live(){ if(busy||document.hidden||PAUSED) return; const m=market;
   try{ quotes=keepFH(await getJSON('quotes.json')); await loadIntra(); applyQuotes(m); liveLog={at:Date.now(),ok:true,msg:''}; autoCheck(m); resolvePredictions(m); checkAlerts(m); renderAll(); }
   catch(e){ liveLog={at:Date.now(),ok:false,msg:errMsg(e)}; renderMarket(); } }
 /* ---------- render ---------- */
-const SL=r=>{ const p=plan(r,'short'); return p||r.a; };
+const SL=r=>{ if(r.extra) return r.a; const p=plan(r,'short'); return p||r.a; };
 function visibleRows(){ const rows=state[market].rows, order={'🟢':0,'🟡':1,'🔴':2}; let list=rows.slice();
   if(filter==='watch'){ const w=watchOf(market); return list.filter(r=>w.includes(r.code)).sort((x,y)=>order[SL(x).lamp]-order[SL(y).lamp]||y.a.rr-x.a.rr); }
   if(filter==='day'){ list=list.filter(r=>dayFor(r)); return list.sort((x,y)=>order[dayFor(x).lamp]-order[dayFor(y).lamp]||dayFor(y).rr-dayFor(x).rr); }
@@ -1129,13 +1129,17 @@ function cmpChart(H,codes,n){ const W=440,Ht=230,L=40,R=8,T=10,B=24, dates=H.dat
   const path=l=>{ let d='',pen=false; l.r.forEach((v,k)=>{ if(!Number.isFinite(v)){ pen=false; return; } d+=(pen?'L':'M')+X(k).toFixed(1)+' '+Y(v).toFixed(1); pen=true; }); return `<path d="${d}" fill="none" stroke="${l.col}" stroke-width="${l.w}" ${l.dash?'stroke-dasharray="'+l.dash+'"':''} stroke-linejoin="round" stroke-linecap="round"/>`; };
   const fmtD=d=>d.slice(5).replace('-','/');
   return `<svg class="cchart" viewBox="0 0 ${W} ${Ht}" role="img" aria-label="走勢比較">${grid}${lines.slice().reverse().map(path).join('')}<text x="${L}" y="${Ht-6}" font-size="11" fill="var(--ink3)">${fmtD(dates[0])}</text><text x="${W-R}" y="${Ht-6}" font-size="11" fill="var(--ink3)" text-anchor="end">${fmtD(dates[dates.length-1])}</text></svg>`; }
-async function renderCompare(){ const m=market, codes=cmpOf(m).filter(c=>state[m].rows.find(r=>r.code===c)), body=$('cmpBody'); if(!body) return;
+async function renderCompare(){ const m=market, heldSet=new Set(VAULT?holdOf(m).map(h=>h.code):[]); let codes=cmpOf(m).filter(c=>state[m].rows.find(r=>r.code===c)||heldSet.has(c)); const body=$('cmpBody'); if(!body) return;
   $('cmpList').innerHTML=state[m].rows.slice(0,3000).map(r=>`<option value="${esc(r.code+' '+(CFG[m].names[r.code]||r.name||''))}">`).join('');
   $('cmpChips').innerHTML=cmpOf(m).map((c,k)=>`<span class="csel"><i style="background:${CMPC[k]}"></i>${esc(c)} ${esc(nameOf(c))}<button data-cmprm="${esc(c)}" aria-label="移除">✕</button></span>`).join('');
   if(!state[m].rows.length){ body.innerHTML='<div class="panel muted">等緊掃描數據…</div>'; return; }
   if(codes.length<2){ body.innerHTML=`<div class="panel muted">揀最少 2 隻股票就會見到走勢、回報同風險並排比較。可以喺上面打代號，或者喺卡上撳「＋ 比較」。</div>`; return; }
-  const H=await loadHist(m); if(m!==market||view!=='compare') return; const n=CMPP[cmpP].n;
-  const rows=codes.map(c=>state[m].rows.find(r=>r.code===c)), S=codes.map(c=>H&&H.c&&H.c[c]?seriesStats(H.c[c],n,H.bench&&H.bench.c):null), BS=H&&H.bench?seriesStats(H.bench.c,n,null):null;
+  let H=await loadHist(m); if(m!==market||view!=='compare') return; const n=CMPP[cmpP].n;
+  const ex=await heldCmpRows(m,codes.filter(c=>!state[m].rows.find(r=>r.code===c))); if(m!==market||view!=='compare') return;
+  codes=codes.filter(c=>state[m].rows.find(r=>r.code===c)||ex[c]);
+  if(codes.length<2){ body.innerHTML=`<div class="panel muted">揀最少 2 隻有數據嘅股票先比較到。${Object.keys(ex).length?'':'（唔喺掃描名單嘅持倉要用 login 版先攞到數據。）'}</div>`; return; }
+  if(H&&Object.keys(ex).length){ H=Object.assign({},H,{c:Object.assign({},H.c)}); for(const [c,x] of Object.entries(ex)){ const mp={}; for(const b of x.bars) mp[b.d]=b.c; let last=null, seen=false; H.c[c]=H.dates.map(d=>{ if(mp[d]!=null){ last=mp[d]; seen=true; } return seen?last:null; }); } }
+  const rows=codes.map(c=>state[m].rows.find(r=>r.code===c)||ex[c].r), S=codes.map(c=>H&&H.c&&H.c[c]?seriesStats(H.c[c],n,H.bench&&H.bench.c):null), BS=H&&H.bench?seriesStats(H.bench.c,n,null):null;
   const f1=v=>Number.isFinite(v)?v.toFixed(1):'—', sg=v=>Number.isFinite(v)?(v>=0?'+':'')+v.toFixed(1)+'%':'—';
   const row=(label,vals,fmt,better)=>{ const ok=vals.filter(Number.isFinite); const bst=better&&ok.length>1?(better>0?Math.max(...ok):Math.min(...ok)):null, wst=better&&ok.length>1?(better>0?Math.min(...ok):Math.max(...ok)):null;
     return `<tr><td>${label}</td>${vals.map(v=>`<td class="${v===bst?'best':v===wst?'worst':''}">${fmt(v)}</td>`).join('')}</tr>`; };
@@ -1221,6 +1225,15 @@ async function heldDetail(code,body){ const m=market, h=holdOf(m).find(x=>x.code
   else html+=`<div class="panel muted" style="margin-top:10px">上市日子太短（少過 30 日），系統規則未計到燈號。</div>`;
   html+=`<div class="small" style="margin-top:8px">只係價格走勢，冇計基本面。新股上市初期上落通常特別大，數據少，均線同燈號參考價值都低啲。</div></div>`;
   body.innerHTML=html; }
+/* 比較：唔喺掃描名單嘅持倉，用 Worker 攞嘅日線砌一個「代用」row（燈號、均線、52 週高位、RSI 等即場計）。 */
+async function heldCmpRows(m,codes){ const out={}; for(const c of codes){ let bars=null; try{ bars=await heldBars(m,c); }catch(e){} if(!bars||bars.length<5) continue;
+    const cl=bars.map(b=>b.c), k=cl.length, q=hq[m][c], p=q?q.p:cl[k-1], chg=q&&Number.isFinite(q.chg)?q.chg:(cl[k-1]/cl[k-2]-1)*100;
+    const A=k>=30?analyse(bars.map(b=>({d:b.d,h:b.h??b.c,l:b.l??b.c,c:b.c,v:b.v||0}))):null;
+    let g=0,l=0; if(k>15){ for(let i=k-14;i<k;i++){ const d=cl[i]-cl[i-1]; if(d>0) g+=d; else l-=d; } }
+    const a=Object.assign({lamp:'⚪',word:'數據未夠',why:'',tf:{today:'⚪',mid:'⚪',long:'⚪'},rr:NaN,atrP:NaN,s200:null,entry:p},A||{},{chg,entry:p,
+      hi52:(1-p/Math.max(...bars.slice(-252).map(b=>b.h??b.c)))*100, mom6:k>126?(p/cl[k-127]-1)*100:null, rsi:k>15?(l?100-100/(1+g/l):100):null});
+    out[c]={bars,r:{code:c,name:'',a,bars:[],live:{p,chg},liveAt:null,extra:true}}; }
+  return out; }
 let holdOpen=null;
 const CAP=10, DEF_SELL='1. 上限：每隻股唔超過總投資 10%，超過就沽返落 10%。\n2. 理由：買入理由唔再成立就沽，賺蝕都一樣。\n3. 跌市：唔好因為價錢沽，先睇第 1、2 條。';
 const holdTotal=m=>+LS.get('hold_total_'+m,0)||0;
@@ -1295,7 +1308,7 @@ function holdBind(){
   $('v-hold').addEventListener('click',ev=>{ const b=ev.target.closest('button'); if(!b) return;
     if(b.id==='holdExport'){ holdExport(); return; }
     if(b.id==='holdTotalSave'){ const v=+$('holdTotal').value; LS.set('hold_total_'+market,v>0?v:0); vaultPush(); renderHold(); toast(v>0?'已儲存總投資':'已清除總投資'); return; }
-    if(b.id==='holdCmp'){ const codes=holdOf(market).map(h=>({h,v:(holdPrice(h)||{p:h.cost}).p*h.qty})).sort((a,c)=>c.v-a.v).map(x=>x.h.code).filter(c=>state[market].rows.find(r=>r.code===c)).slice(0,5); if(codes.length<2){ toast('要最少 2 隻喺掃描範圍嘅持倉先比較到'); return; } setCmp(market,codes); view='compare'; setView(); window.scrollTo({top:0}); return; }
+    if(b.id==='holdCmp'){ const codes=holdOf(market).map(h=>({h,v:(holdPrice(h)||{p:h.cost}).p*h.qty})).sort((a,c)=>c.v-a.v).map(x=>x.h.code).filter(c=>VAULT||state[market].rows.find(r=>r.code===c)).slice(0,5); if(codes.length<2){ toast(VAULT?'要最少 2 隻持倉先比較到':'要最少 2 隻喺掃描範圍嘅持倉先比較到（login 版就冇呢個限制）'); return; } setCmp(market,codes); view='compare'; setView(); window.scrollTo({top:0}); return; }
     if(b.dataset.hedit){ holdOpen=holdOpen===b.dataset.hedit?null:b.dataset.hedit; renderHold(); return; }
     if(b.dataset.hdel){ if(!confirmDel(b)) return; setHold(holdAll().filter(h=>!(h.m===market&&h.code===b.dataset.hdel))); holdOpen=null; renderHold(); return; }
     if(b.dataset.hsave){ const box=b.closest('.hedit'), l=holdAll(), h=l.find(x=>x.m===market&&x.code===b.dataset.code); if(!h) return; const g=k=>{ const e=box.querySelector('[data-hk="'+k+'"]'); return e?e.value.trim():''; };
