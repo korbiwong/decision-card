@@ -38,7 +38,7 @@ weekend() {
 }
 
 push() {
-  git add quotes.json intraday.json state.json signals_*.json "$STATE" 2>/dev/null
+  git add quotes.json intraday.json state.json signals_*.json hist_*.json "$STATE" 2>/dev/null
   git diff --cached --quiet && return
   git commit -q -m "$1"
   for i in 1 2 3 4 5; do git pull --rebase -X theirs -q && git push -q && return; sleep 10; done
