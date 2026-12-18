@@ -50,6 +50,34 @@ export default {
       return json({ error: 'method' }, 405);
     }
 
+    // 持倉報價：app 傳持倉代號嚟（唔喺 GitHub 報價名單嗰啲，例如新上市），Worker 去 Yahoo 攞最近收市／延遲價。
+    if (url.pathname === '/api/quote') {
+      const m = url.searchParams.get('m') === 'HK' ? 'HK' : 'US';
+      const codes = [...new Set(String(url.searchParams.get('codes') || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean))].slice(0, 40);
+      const ok = m === 'HK' ? /^\d{1,5}$/ : /^[A-Z.\-]{1,6}$/;
+      const q = {};
+      await Promise.all(codes.filter(c => ok.test(c)).map(async c => {
+        const sym = m === 'HK' ? String(parseInt(c, 10)).padStart(4, '0') + '.HK' : c;
+        try {
+          const r = await fetch('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(sym) + '?range=5d&interval=1d', { headers: { 'user-agent': 'Mozilla/5.0' }, cf: { cacheTtl: 300 } });
+          if (!r.ok) return;
+          const j = await r.json(), res = j && j.chart && j.chart.result && j.chart.result[0];
+          if (!res) return;
+          const meta = res.meta || {}, ts = res.timestamp || [], qt = (res.indicators && res.indicators.quote && res.indicators.quote[0]) || {};
+          const closes = (qt.close || []).map((v, i) => [v, i]).filter(([v]) => Number.isFinite(v));
+          const p = Number.isFinite(meta.regularMarketPrice) ? meta.regularMarketPrice : (closes.length ? closes[closes.length - 1][0] : NaN);
+          if (!Number.isFinite(p)) return;
+          const prev = closes.length > 1 ? closes[closes.length - 2][0] : meta.chartPreviousClose;
+          const li = closes.length ? closes[closes.length - 1][1] : ts.length - 1;
+          const r3 = v => Math.round(v * 1000) / 1000;
+          q[c] = { p: r3(p), prev: Number.isFinite(prev) ? r3(prev) : null, chg: Number.isFinite(prev) && prev ? Math.round((p - prev) / prev * 10000) / 100 : null,
+            h: Number.isFinite((qt.high || [])[li]) ? r3(qt.high[li]) : null, l: Number.isFinite((qt.low || [])[li]) ? r3(qt.low[li]) : null,
+            d: ts[li] ? new Date(ts[li] * 1000).toISOString().slice(0, 10) : null };
+        } catch (e) { /* 攞唔到就略過 */ }
+      }));
+      return json({ m, q, at: new Date().toISOString() });
+    }
+
     // 其他：由 GitHub Pages 攞 app 同數據（只准 GET／HEAD）
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
     const path = url.pathname === '/' ? '/index.html' : url.pathname;
